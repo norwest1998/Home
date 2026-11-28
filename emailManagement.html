@@ -1972,6 +1972,8 @@ async function sendEmail(){
       showToast(`Scheduled for ${new Date(schedTime).toLocaleString()}.`,"success");
     } else {
       const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads},EMAIL_GATEWAY_URL);
+      if(!Array.isArray(res.results)) throw new Error("Email gateway returned no results (stale deployment?)");
+      
       const by=Object.fromEntries(res.results.map(x=>[x.email,x]));
       const okN=res.results.filter(x=>x.ok).length;
       okSent = okN;
