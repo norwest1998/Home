@@ -132,6 +132,42 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .modal-status.error   { color: #ff6b6b; }
 
 .err-box { background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.3); padding: 10px; border-radius: 6px; color: #ff6b6b; font-size: 12px; display: none; }
+
+.chip-token {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--glass-border);
+    color: var(--glow);
+    font-size: 10px;
+    font-family: var(--font-data);
+    border-radius: 4px;
+    padding: 2px 6px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.chip-token:hover {
+    background: rgba(94, 234, 212, 0.2);
+}
+.overlay-block {
+    position: absolute;
+    border: 1px dashed rgba(94, 234, 212, 0.6);
+    background: rgba(7, 27, 44, 0.7);
+    color: #fff;
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 6px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+.overlay-block .block-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    color: var(--glow);
+    display: block;
+    font-family: var(--font-data);
+    margin-bottom: 2px;
+}
+
 </style>
 </head>
 <body>
@@ -247,12 +283,24 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 </div>
             </div>
 
-            <!-- Dynamic Event Notice Controls -->
+            <!-- Inside the Notice Controls section of the modal in mediaManagement.html -->
             <div id="noticeControls" style="display:none; flex-direction:column; gap:14px;">
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Background Image (Google Drive)</label>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <label>Background Image</label>
+                            <button type="button" class="btn btn-ghost" id="btnUploadNoticeImg" style="padding:2px 8px; font-size:11px;">
+                                <i data-lucide="upload" size="12"></i> Upload New Image
+                            </button>
+                        </div>
                         <select id="fBgImageSelect" class="glass-select" style="width:100%;"></select>
+                        <input type="file" id="noticeFileInput" accept="image/png, image/jpeg, image/webp" style="display:none;">
+                        <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                            <input type="checkbox" id="fSaveAsSeriesDefault" style="width:auto; cursor:pointer;">
+                            <label for="fSaveAsSeriesDefault" style="font-size:11px; text-transform:none; cursor:pointer; color:var(--foam-dim);">
+                                Save as default background for this Series (<span id="seriesDefaultName">—</span>)
+                            </label>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Weather Forecast Summary</label>
@@ -279,18 +327,42 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 </div>
             </div>
 
+            <!-- Caption Section with AI Text Block Placeholder Toolbar -->
             <div class="form-row full">
                 <div class="form-group">
-                    <label id="captionLabel">Facebook Caption Text</label>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label id="captionLabel">Facebook Caption Text</label>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn btn-ghost" id="btnInsertAIBlocks" style="padding:2px 8px; font-size:11px; color:var(--glow); border-color:rgba(94,234,212,0.3);">
+                                <i data-lucide="sparkles" size="12"></i> Insert AI Text Blocks
+                            </button>
+                            <button type="button" class="btn btn-ghost" id="btnToggleOverlayBlocks" style="padding:2px 8px; font-size:11px;">
+                                <i data-lucide="layers" size="12"></i> Graphic Overlay Placeholders
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Token Placeholder Quick Chips -->
+                    <div id="aiPlaceholderBar" style="display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 6px;">
+                        <span style="font-size:10px; color:var(--foam-dim); align-self:center;">Placeholders:</span>
+                        <button type="button" class="chip-token" onclick="insertToken('{{SERIES_NAME}}')">{{SERIES_NAME}}</button>
+                        <button type="button" class="chip-token" onclick="insertToken('{{RACE_DATE}}')">{{RACE_DATE}}</button>
+                        <button type="button" class="chip-token" onclick="insertToken('{{START_TIME}}')">{{START_TIME}}</button>
+                        <button type="button" class="chip-token" onclick="insertToken('{{WEATHER_SNIPPET}}')">{{WEATHER_SNIPPET}}</button>
+                        <button type="button" class="chip-token" onclick="insertToken('{{TAGLINE}}')">{{TAGLINE}}</button>
+                        <button type="button" class="chip-token" onclick="insertToken('{{VENUE}}')">{{VENUE}}</button>
+                    </div>
+
                     <textarea id="fReport" placeholder="The caption text that will be posted to Facebook..."></textarea>
                 </div>
             </div>
+
             
-            <!-- Graphic / Sheet Preview -->
+            <!-- Graphic / Sheet Preview with AI Text Block Overlay Simulation -->
             <div class="form-row full">
                 <div class="form-group">
-                    <label>Graphic Preview</label>
-                    <div id="pngPreviewContainer" style="background:rgba(0,0,0,0.2); border:1px solid var(--glass-border); border-radius:8px; padding:10px; text-align:center; min-height:100px; overflow:auto;">
+                    <label>Graphic Preview &amp; Overlay Alignment</label>
+                    <div id="pngPreviewContainer" style="position:relative; background:rgba(0,0,0,0.25); border:1px solid var(--glass-border); border-radius:8px; padding:12px; text-align:center; min-height:160px; overflow:hidden;">
                         <span style="color:var(--foam-dim); font-size:12px;">Image preview will load here...</span>
                     </div>
                 </div>
@@ -688,6 +760,14 @@ async function savePost(isQueueAction) {
             showModalStatus("Changes saved.", "success");
         }
 
+        if (document.getElementById("fSaveAsSeriesDefault").checked) {
+            const bgFileId = document.getElementById("fBgImageSelect").value;
+            const seriesName = document.getElementById("fRegatta").value;
+            if (bgFileId && seriesName) {
+                await apiGet("saveSeriesNoticeImage", { seriesName, fileId: bgFileId });
+            }
+        }
+                                                                        
         await loadAll();
         setTimeout(closeModal, 800);
     } catch (e) {
@@ -703,6 +783,150 @@ function showModalStatus(msg, type) {
     const el = document.getElementById("modalStatus");
     el.textContent = msg; el.className = `modal-status visible ${type}`;
 }
+
+// Helper to insert token placeholder at cursor in caption textarea
+function insertToken(token) {
+    const textarea = document.getElementById("fReport");
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    textarea.value = text.substring(0, start) + token + text.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + token.length;
+}
+
+// Generate Standard AI Text Block Placeholders
+document.getElementById("btnInsertAIBlocks").addEventListener("click", () => {
+    const template = 
+`[AI_BLOCK: HEADER]
+⛵ {{SERIES_NAME}}
+📅 {{RACE_DATE}} | ⏰ Briefing: {{START_TIME}}
+
+[AI_BLOCK: WEATHER]
+🌤️ Conditions: {{WEATHER_SNIPPET}}
+
+[AI_BLOCK: RACE_DETAILS]
+📍 Location: {{VENUE}}
+Fleet racing scheduled across all classes.
+
+[AI_BLOCK: TAGLINE]
+✨ {{TAGLINE}}
+
+[AI_BLOCK: CTA]
+Visitors & prospective skippers are always welcome!`;
+
+    const txtArea = document.getElementById("fReport");
+    if (!txtArea.value.trim() || confirm("Replace current caption with AI Text Block template?")) {
+        txtArea.value = template;
+    }
+});
+
+// Toggle Graphic Overlay Placeholders
+let showOverlayBlocks = true;
+document.getElementById("btnToggleOverlayBlocks").addEventListener("click", () => {
+    showOverlayBlocks = !showOverlayBlocks;
+    const currentBgId = document.getElementById("fBgImageSelect").value;
+    updateNoticeGraphicPreview(currentBgId);
+});
+
+// Render Preview with AI Overlay Text Blocks
+function updateNoticeGraphicPreview(fileId) {
+    const previewBox = document.getElementById("pngPreviewContainer");
+    const regatta = document.getElementById("fRegatta").value || "{{SERIES_NAME}}";
+    const raceDate = document.getElementById("fRaceDate").value || "{{RACE_DATE}}";
+    const weather = document.getElementById("fWeatherSnippet").value || "{{WEATHER_SNIPPET}}";
+    const tagline = document.getElementById("fTagline").value || "{{TAGLINE}}";
+
+    const imgUrl = fileId 
+        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w800`
+        : "/Home/images/classes/smmc-logo.png";
+
+    previewBox.innerHTML = `
+        <div style="position:relative; display:inline-block; max-width:100%; border-radius:8px; overflow:hidden;">
+            <img src="${imgUrl}" 
+                 style="max-width:100%; max-height:280px; display:block; object-fit:cover; border-radius:8px;"
+                 onerror="this.src='/Home/images/classes/smmc-logo.png';">
+            ${showOverlayBlocks ? `
+                <!-- Block 1: Event Title / Series -->
+                <div class="overlay-block" style="top:12px; left:12px; right:12px; text-align:left;">
+                    <span class="block-label">[AI_BLOCK: TITLE]</span>
+                    <strong style="font-size:13px; color:var(--foam);">${escapeHtml(regatta)}</strong>
+                    <div style="font-size:11px; color:var(--foam-dim);">Race Day Notice • Sydney Maritime Modellers Club</div>
+                </div>
+
+                <!-- Block 2: Date & Schedule Pill -->
+                <div class="overlay-block" style="bottom:52px; left:12px; text-align:left;">
+                    <span class="block-label">[AI_BLOCK: SCHEDULE]</span>
+                    <span>📅 ${escapeHtml(raceDate)} @ 13:00 hrs</span>
+                </div>
+
+                <!-- Block 3: Weather Card -->
+                <div class="overlay-block" style="bottom:52px; right:12px; text-align:right;">
+                    <span class="block-label">[AI_BLOCK: WEATHER]</span>
+                    <span>🌤️ ${escapeHtml(weather)}</span>
+                </div>
+
+                <!-- Block 4: Promotional Tagline Ribbon -->
+                <div class="overlay-block" style="bottom:10px; left:12px; right:12px; text-align:center; background:rgba(7,27,44,0.85);">
+                    <span class="block-label">[AI_BLOCK: TAGLINE]</span>
+                    <span style="color:var(--glow);">${escapeHtml(tagline)}</span>
+                </div>
+            ` : ''}
+        </div>
+        <div style="font-size:11px; color:var(--foam-dim); margin-top:8px;">
+            ${showOverlayBlocks ? 'Showing active AI text block placeholders on exported canvas.' : 'Overlay placeholders hidden.'}
+        </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+}
+
+// Upload file directly to Drive and register in Notice Backgrounds
+document.getElementById("btnUploadNoticeImg").addEventListener("click", () => {
+    document.getElementById("noticeFileInput").click();
+});
+
+document.getElementById("noticeFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const btn = document.getElementById("btnUploadNoticeImg");
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Uploading...`;
+
+    try {
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const base64Data = reader.result.split(",")[1];
+            const payload = {
+                action: "uploadNoticeBackground",
+                name: file.name,
+                mimeType: file.type,
+                data: base64Data
+            };
+            const res = await gw(payload, GATEWAY_URL);
+            if (res.error) throw new Error(res.error);
+
+            // Add to select and activate preview
+            const bgSelect = document.getElementById("fBgImageSelect");
+            const opt = document.createElement("option");
+            opt.value = res.fileId;
+            opt.textContent = `${file.name} (Uploaded)`;
+            opt.selected = true;
+            bgSelect.appendChild(opt);
+
+            updateNoticeGraphicPreview(res.fileId);
+            showModalStatus("Notice image uploaded successfully!", "success");
+        };
+        reader.readAsDataURL(file);
+    } catch (err) {
+        alert("Failed to upload image: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        e.target.value = "";
+    }
+});
 
 // Process Queue Button listener
 document.getElementById("processQueueBtn").addEventListener("click", async () => {
