@@ -1345,24 +1345,6 @@ document.getElementById("modalSave").addEventListener("click", () => savePost(fa
 document.getElementById("modalActionBtn").addEventListener("click", () => savePost(true));
 document.getElementById("postModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
 
-/* =========================================================================
-   SERIES NOTICE TEMPLATE & PLACEHOLDER DESIGNER CONTROLLER
-   ========================================================================= */
-let seriesList = [];
-let seriesTemplates = {};
-let activeBlockId = "title";
-
-const templateState = {
-    seriesId: "",
-    fileId: "",
-    placeholders: {
-        title:    { top: 8,  left: 10, align: "center", size: "18px" },
-        schedule: { top: 42, left: 8,  align: "left",   size: "13px" },
-        weather:  { top: 42, left: 55, align: "right",  size: "12.5px" },
-        tagline:  { top: 82, left: 12, align: "center", size: "13px" }
-    }
-};
-
 // Initialize Designer Trigger
 document.getElementById("openTemplateDesignerBtn").addEventListener("click", async () => {
     document.getElementById("templateDesignerModal").classList.add("open");
@@ -1668,7 +1650,7 @@ function showTplStatus(msg, type) {
    SERIES TEMPLATES MODULE — LISTING, FILTERING & VISUAL CRUD
    ========================================================================= */
 const TEMPLATES_SHEET = "Templates";
-let seriesTemplates = [];
+seriesTemplates = [];
 let seriesMetadata = [];
 let editingTemplateId = null;
 let currentTplBlock = "title";
@@ -1678,6 +1660,26 @@ let tplPlaceholdersState = {
     schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
     weather:  { top: 44, left: 56, align: "right",  size: "13px" },
     tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+};
+
+// Explicitly bind to window so inline onclick="switchMediaTab('...')" always finds it
+window.switchMediaTab = function(tab) {
+    const isQueue = tab === 'queue';
+    document.getElementById("tabQueueBtn").classList.toggle("active", isQueue);
+    document.getElementById("tabTemplatesBtn").classList.toggle("active", !isQueue);
+    document.getElementById("tabContentQueue").classList.toggle("active", isQueue);
+    document.getElementById("tabContentTemplates").classList.toggle("active", !isQueue);
+    
+    document.getElementById("panelHeading").textContent = isQueue ? "Social Media Queue" : "Series Notice Templates";
+    document.getElementById("newTemplateBtn").style.display = isQueue ? "none" : "inline-flex";
+    
+    const pendingVal = document.getElementById("stat-pending") ? document.getElementById("stat-pending").textContent : "0";
+    document.getElementById("processQueueBtn").style.display = isQueue && (pendingVal !== "0" && pendingVal !== "—") ? "inline-flex" : "none";
+
+    if (!isQueue && seriesTemplates.length === 0) {
+        loadTemplates();
+    }
+    if (window.lucide) lucide.createIcons();
 };
 
 // Tab Switching
