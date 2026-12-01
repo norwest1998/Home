@@ -662,8 +662,8 @@ async function openModal(keyOrIdx) {
         const currentBgId = gv(post, "BackgroundImgID", "BackgroundImageId");
 
         try {
-            const res = await apiGet("listBackgroundImages");
-            const bgList = res && res.files ? res.files : (Array.isArray(res) ? res : []);
+            const res = await gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
+            const bgList = res && res.files ? res.files : [];
             bgList.forEach(img => {
                 const opt = document.createElement("option");
                 opt.value = img.id;
@@ -671,7 +671,9 @@ async function openModal(keyOrIdx) {
                 if (img.id === currentBgId) opt.selected = true;
                 bgSelect.appendChild(opt);
             });
-        } catch(e) { console.warn("Backgrounds fetch:", e); }
+        } catch(e) {
+            console.warn("Backgrounds fetch from fileGateway failed:", e);
+        }
 
         // Live preview of selected notice image
         updateNoticeGraphicPreview(bgSelect.value || currentBgId);
@@ -767,7 +769,7 @@ async function savePost(isQueueAction) {
                 await apiGet("saveSeriesNoticeImage", { seriesName, fileId: bgFileId });
             }
         }
-                                                                        
+
         await loadAll();
         setTimeout(closeModal, 800);
     } catch (e) {
@@ -899,12 +901,12 @@ document.getElementById("noticeFileInput").addEventListener("change", async (e) 
         reader.onload = async () => {
             const base64Data = reader.result.split(",")[1];
             const payload = {
-                action: "uploadNoticeBackground",
-                name: file.name,
-                mimeType: file.type,
-                data: base64Data
+                    action: "uploadNoticeBackground",
+                    name: file.name,
+                    mimeType: file.type,
+                    data: base64Data
             };
-            const res = await gw(payload, GATEWAY_URL);
+            const res = await gw(payload, FILE_GATEWAY_URL);
             if (res.error) throw new Error(res.error);
 
             // Add to select and activate preview
@@ -916,7 +918,7 @@ document.getElementById("noticeFileInput").addEventListener("change", async (e) 
             bgSelect.appendChild(opt);
 
             updateNoticeGraphicPreview(res.fileId);
-            showModalStatus("Notice image uploaded successfully!", "success");
+            showModalStatus("Notice image uploaded successfully to Drive!", "success");
         };
         reader.readAsDataURL(file);
     } catch (err) {
