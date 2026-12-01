@@ -1345,12 +1345,6 @@ document.getElementById("modalSave").addEventListener("click", () => savePost(fa
 document.getElementById("modalActionBtn").addEventListener("click", () => savePost(true));
 document.getElementById("postModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
 
-// Initialize Designer Trigger
-document.getElementById("openTemplateDesignerBtn").addEventListener("click", async () => {
-    document.getElementById("templateDesignerModal").classList.add("open");
-    await loadTemplateDesignerData();
-});
-
 document.getElementById("closeTemplateDesignerBtn").addEventListener("click", () => {
     document.getElementById("templateDesignerModal").classList.remove("open");
 });
