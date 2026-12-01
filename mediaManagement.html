@@ -206,6 +206,49 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     color: var(--glow);
 }
 
+/* Series Templates Styles */
+.draggable-placeholder {
+    position: absolute;
+    background: rgba(7, 27, 44, 0.82);
+    border: 1.5px dashed var(--glow);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: var(--foam);
+    cursor: move;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    max-width: 90%;
+}
+.draggable-placeholder.active-block {
+    border-color: #fbbf24;
+    border-style: solid;
+    box-shadow: 0 0 12px rgba(251,191,36,0.45);
+}
+.draggable-placeholder .drag-handle {
+    font-family: var(--font-data);
+    font-size: 8.5px;
+    letter-spacing: 0.06em;
+    color: var(--glow);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-bottom: 2px;
+}
+.draggable-placeholder.active-block .drag-handle { color: #fbbf24; }
+.tpl-align-btn.active {
+    background: rgba(94,234,212,0.25);
+    border-color: var(--glow);
+    color: var(--glow);
+}
+.tpl-thumb {
+    width: 48px;
+    height: 34px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid var(--glass-border);
+    display: block;
+}
+
 </style>
 </head>
 <body>
@@ -235,21 +278,31 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     </div>
 
     <div class="panel">
-        <div class="panel-header">
-            <div class="panel-title-left">
-                <span class="dot"></span>
-                <h3>Social Media Queue</h3>
+        <div class="panel-header panel-header--tabbed">
+            <div class="panel-title">
+                <div class="panel-title-left">
+                    <span class="dot"></span>
+                    <h3 id="panelHeading">Facebook Media Center</h3>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-primary" id="newTemplateBtn" style="display:none; padding:6px 14px; font-size:12px; background:var(--glow); color:var(--ocean-deep);">
+                        <i data-lucide="plus-circle" size="14"></i> New Series Template
+                    </button>
+                    <button class="btn btn-primary" id="processQueueBtn" style="display:none; padding:7px 14px; font-size:12px; background:var(--glow); color:var(--ocean-deep); flex-shrink:0;">
+                        <i data-lucide="play" size="14"></i> Process Queue Now
+                    </button>
+                </div>
             </div>
-            <div style="display:flex; gap:8px; align-items:center;">
-                <button class="btn btn-ghost" id="openTemplateDesignerBtn" style="padding:6px 12px; font-size:12px;">
-                    <i data-lucide="layout-template" size="14"></i> Series Template Designer
-                </button>
-                <button class="btn btn-primary" id="processQueueBtn" style="display:none; padding:7px 14px; font-size:12px; background:var(--glow); color:var(--ocean-deep); flex-shrink:0;">
-                    <i data-lucide="play" size="14"></i> Process Queue Now
-                </button>
+            <div class="tab-row-wrap">
+                <div class="tab-row">
+                    <button class="tab active" id="tabQueueBtn" onclick="switchMediaTab('queue')">Social Media Queue</button>
+                    <button class="tab" id="tabTemplatesBtn" onclick="switchMediaTab('templates')">Series Notice Templates</button>
+                </div>
             </div>
         </div>
-        <div class="tab-content active">
+
+        <!-- TAB 1: SOCIAL MEDIA QUEUE -->
+        <div class="tab-content active" id="tabContentQueue">
             <div class="media-toolbar">
                 <div class="search-wrap">
                     <i class="nav-icon" data-lucide="search"></i>
@@ -290,6 +343,40 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 </table>
             </div>
             <div class="empty-state" id="queueEmpty" style="display:none;">No posts found.</div>
+        </div>
+
+        <!-- TAB 2: SERIES NOTICE TEMPLATES -->
+        <div class="tab-content" id="tabContentTemplates">
+            <div class="media-toolbar">
+                <div class="search-wrap">
+                    <i class="nav-icon" data-lucide="search"></i>
+                    <input class="search-input" id="searchTemplates" placeholder="Search templates, series, or class…">
+                </div>
+                <select class="glass-select" id="filterTplClass">
+                    <option value="">All Classes</option>
+                </select>
+                <select class="glass-select" id="filterTplSeries">
+                    <option value="">All Series</option>
+                </select>
+                <button class="btn btn-ghost" id="refreshTemplatesBtn" style="padding:5px 12px;font-size:11px;">Refresh</button>
+            </div>
+            <div class="media-table-wrap">
+                <table class="media-table">
+                    <thead>
+                        <tr>
+                            <th style="width:70px;">Picture</th>
+                            <th>Series Name</th>
+                            <th>Class</th>
+                            <th>Placeholders Configured</th>
+                            <th>Caption Template</th>
+                            <th>Last Updated</th>
+                            <th style="text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="templatesBody"></tbody>
+                </table>
+            </div>
+            <div class="empty-state" id="templatesEmpty" style="display:none;">No series templates defined yet. Click <strong>New Series Template</strong> to create one.</div>
         </div>
     </div>
 
@@ -420,6 +507,127 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     </button>
                     <button class="btn btn-primary" id="modalActionBtn" style="background:var(--glow); color:var(--ocean-deep);">
                         Save &amp; Re-queue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== SERIES TEMPLATE & PLACEHOLDER MODAL ===================== -->
+    <div class="modal-overlay" id="tplEditorModal">
+        <div class="modal" style="max-width: 920px;">
+            <div class="modal-header">
+                <div>
+                    <h3 id="tplModalTitle" style="color:var(--foam); font-size:18px;">Series Notice Template</h3>
+                    <p style="font-size:11.5px; color:var(--foam-dim); margin-top:2px;">Configure the default graphic background and interactively place AI text overlays for this series.</p>
+                </div>
+                <button class="modal-close" id="tplModalClose">✕</button>
+            </div>
+
+            <div class="err-box" id="tplErrorBox"></div>
+
+            <div class="form-row triple">
+                <div class="form-group">
+                    <label>Target Series</label>
+                    <select id="fTplSeries" class="glass-select" style="width:100%;"></select>
+                </div>
+                <div class="form-group">
+                    <label>Class Association</label>
+                    <select id="fTplClass" class="glass-select" style="width:100%;"></select>
+                </div>
+                <div class="form-group">
+                    <label>Background Picture</label>
+                    <div style="display:flex; gap:6px;">
+                        <select id="fTplBgSelect" class="glass-select" style="flex:1;"></select>
+                        <button type="button" class="btn btn-ghost" id="btnUploadTplImg" style="padding:4px 10px; font-size:11px;">
+                            <i data-lucide="upload" size="13"></i>
+                        </button>
+                        <input type="file" id="tplFileInput" accept="image/png, image/jpeg, image/webp" style="display:none;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toolbar for Active Placeholder Editing -->
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.25); border:1px solid var(--glass-border); padding:8px 14px; border-radius:8px;">
+                <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Active Block:</span>
+                <select id="activeBlockSelect" class="glass-select" style="min-width:140px; padding:3px 24px 3px 8px; font-size:11.5px;">
+                    <option value="title">Title ({{SERIES_NAME}})</option>
+                    <option value="schedule">Schedule ({{RACE_DATE}})</option>
+                    <option value="weather">Weather ({{WEATHER_SNIPPET}})</option>
+                    <option value="tagline">Tagline ({{TAGLINE}})</option>
+                </select>
+
+                <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-left:6px;">Align:</span>
+                <div style="display:flex; gap:2px;">
+                    <button type="button" class="btn btn-ghost tpl-align-btn" data-align="left" style="padding:3px 8px; font-size:11px;">Left</button>
+                    <button type="button" class="btn btn-ghost tpl-align-btn active" data-align="center" style="padding:3px 8px; font-size:11px;">Center</button>
+                    <button type="button" class="btn btn-ghost tpl-align-btn" data-align="right" style="padding:3px 8px; font-size:11px;">Right</button>
+                </div>
+
+                <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-left:6px;">Size:</span>
+                <select id="activeFontSizeSelect" class="glass-select" style="min-width:70px; padding:3px 20px 3px 8px; font-size:11.5px;">
+                    <option value="12px">12px</option>
+                    <option value="14px">14px</option>
+                    <option value="16px">16px</option>
+                    <option value="18px" selected>18px</option>
+                    <option value="22px">22px</option>
+                </select>
+
+                <button type="button" class="btn btn-ghost" id="btnAutoLayoutBlocks" style="margin-left:auto; padding:4px 10px; font-size:11px; color:var(--glow); border-color:rgba(94,234,212,0.3);">
+                    <i data-lucide="wand-2" size="12"></i> Auto-Place Blocks
+                </button>
+            </div>
+
+            <!-- Visual Canvas Stage -->
+            <div class="form-row full">
+                <div class="form-group">
+                    <label>Visual Placeholder Canvas (Drag blocks to set coordinates)</label>
+                    <div id="tplCanvasContainer" style="position:relative; width:100%; height:340px; background:#071b2c; border:1px solid var(--glass-border); border-radius:10px; overflow:hidden; user-select:none;">
+                        <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" style="width:100%; height:100%; object-fit:cover; opacity:0.85; pointer-events:none;">
+
+                        <div class="draggable-placeholder active-block" id="ph-title" data-key="title" style="top:8%; left:10%; right:10%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: TITLE]</div>
+                            <span class="ph-text" style="font-size:18px; font-weight:700;">{{SERIES_NAME}} — Round Notice</span>
+                        </div>
+
+                        <div class="draggable-placeholder" id="ph-schedule" data-key="schedule" style="top:44%; left:8%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: SCHEDULE]</div>
+                            <span class="ph-text" style="font-size:13px;">📅 {{RACE_DATE}} • ⏰ 13:00 hrs</span>
+                        </div>
+
+                        <div class="draggable-placeholder" id="ph-weather" data-key="weather" style="top:44%; right:8%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: WEATHER]</div>
+                            <span class="ph-text" style="font-size:13px; color:var(--glow);">🌤️ {{WEATHER_SNIPPET}}</span>
+                        </div>
+
+                        <div class="draggable-placeholder" id="ph-tagline" data-key="tagline" style="bottom:8%; left:12%; right:12%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: TAGLINE]</div>
+                            <span class="ph-text" style="font-size:13px; color:#fbbf24;">✨ {{TAGLINE}}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Caption Template with AI Tokens -->
+            <div class="form-row full">
+                <div class="form-group">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label>Caption Template Structure</label>
+                        <button type="button" class="btn btn-ghost" id="btnInsertTemplateBlocks" style="padding:2px 8px; font-size:10.5px; color:var(--glow);">
+                            <i data-lucide="sparkles" size="12"></i> Insert Default Blocks
+                        </button>
+                    </div>
+                    <textarea id="fTplCaption" placeholder="Default caption structure with {{PLACEHOLDERS}}..." style="min-height:90px;"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="justify-content:space-between;">
+                <button type="button" class="btn btn-ghost" id="btnDeleteTemplate" style="color:#ff6b6b; display:none;">Delete Template</button>
+                <div style="display:flex; gap:10px; align-items:center; margin-left:auto;">
+                    <span class="modal-status" id="tplModalStatus"></span>
+                    <button type="button" class="btn btn-ghost" id="tplModalCancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="btnSaveTemplate" style="background:var(--glow); color:var(--ocean-deep);">
+                        <i data-lucide="save" size="14"></i> Save Template
                     </button>
                 </div>
             </div>
@@ -1456,9 +1664,499 @@ function showTplStatus(msg, type) {
     el.className = `modal-status visible ${type}`;
 }
 
+/* =========================================================================
+   SERIES TEMPLATES MODULE — LISTING, FILTERING & VISUAL CRUD
+   ========================================================================= */
+const TEMPLATES_SHEET = "Templates";
+let seriesTemplates = [];
+let seriesMetadata = [];
+let editingTemplateId = null;
+let currentTplBlock = "title";
+
+let tplPlaceholdersState = {
+    title:    { top: 8,  left: 10, align: "center", size: "18px" },
+    schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
+    weather:  { top: 44, left: 56, align: "right",  size: "13px" },
+    tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+};
+
+// Tab Switching
+function switchMediaTab(tab) {
+    const isQueue = tab === 'queue';
+    document.getElementById("tabQueueBtn").classList.toggle("active", isQueue);
+    document.getElementById("tabTemplatesBtn").classList.toggle("active", !isQueue);
+    document.getElementById("tabContentQueue").classList.toggle("active", isQueue);
+    document.getElementById("tabContentTemplates").classList.toggle("active", !isQueue);
+    
+    document.getElementById("panelHeading").textContent = isQueue ? "Social Media Queue" : "Series Notice Templates";
+    document.getElementById("newTemplateBtn").style.display = isQueue ? "none" : "inline-flex";
+    document.getElementById("processQueueBtn").style.display = isQueue && (document.getElementById("stat-pending").textContent !== "0") ? "inline-flex" : "none";
+
+    if (!isQueue && (!seriesTemplates || seriesTemplates.length === 0)) {
+        loadTemplates();
+    }
+    if (window.lucide) lucide.createIcons();
+}
+
+// Load Series Templates from Media workbook
+async function loadTemplates() {
+    const tbody = document.getElementById("templatesBody");
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;"><span class="spinner"></span> Loading series templates…</td></tr>`;
+
+    try {
+        const [tpls, sers] = await Promise.all([
+            fetchSheet(QUEUE_DOMAIN, TEMPLATES_SHEET).catch(() => []),
+            fetchSheet(DOMAIN.racing, "Series").catch(() => [])
+        ]);
+
+        seriesTemplates = tpls;
+        seriesMetadata = sers;
+
+        renderTemplateFilters();
+        renderTemplatesTable();
+    } catch(err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:#ff6b6b;padding:20px;text-align:center;">Failed to load templates: ${err.message}</td></tr>`;
+    }
+}
+
+function renderTemplateFilters() {
+    const fClass = document.getElementById("filterTplClass");
+    const fSeries = document.getElementById("filterTplSeries");
+
+    const prevClass = fClass.value;
+    const prevSeries = fSeries.value;
+
+    fClass.innerHTML = `<option value="">All Classes</option>` + classNames.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    fClass.value = prevClass;
+
+    const seriesNames = [...new Set(seriesMetadata.map(s => gv(s, "SeriesName", "ID")).filter(Boolean))].sort();
+    fSeries.innerHTML = `<option value="">All Series</option>` + seriesNames.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    fSeries.value = prevSeries;
+}
+
+function renderTemplatesTable() {
+    const q = document.getElementById("searchTemplates").value.trim().toLowerCase();
+    const classF = document.getElementById("filterTplClass").value.toLowerCase();
+    const seriesF = document.getElementById("filterTplSeries").value.toLowerCase();
+
+    let rows = [...seriesTemplates];
+
+    if (q) rows = rows.filter(r => 
+        gv(r, "SeriesName").toLowerCase().includes(q) || 
+        gv(r, "Class").toLowerCase().includes(q) ||
+        gv(r, "CaptionTemplate").toLowerCase().includes(q)
+    );
+    if (classF) rows = rows.filter(r => gv(r, "Class").toLowerCase().includes(classF));
+    if (seriesF) rows = rows.filter(r => gv(r, "SeriesName").toLowerCase() === seriesF);
+
+    const tbody = document.getElementById("templatesBody");
+    const empty = document.getElementById("templatesEmpty");
+
+    tbody.innerHTML = rows.map(r => {
+        const id = gv(r, "TemplateID");
+        const sName = gv(r, "SeriesName") || gv(r, "SeriesID") || "Untitled Series";
+        const cls = gv(r, "Class") || "—";
+        const bgId = gv(r, "BackgroundImgID");
+        const updated = fmtDate(gv(r, "UpdatedAt"));
+        const by = gv(r, "UpdatedBy") || "System";
+        const caption = gv(r, "CaptionTemplate");
+
+        const thumb = bgId 
+            ? `<img src="https://lh3.googleusercontent.com/d/${encodeURIComponent(bgId)}=w100" class="tpl-thumb" onerror="this.src='/Home/images/classes/smmc-logo.png'">`
+            : `<img src="/Home/images/classes/smmc-logo.png" class="tpl-thumb">`;
+
+        return `<tr>
+            <td>${thumb}</td>
+            <td><strong style="color:var(--foam); font-size:13px;">${escapeHtml(sName)}</strong></td>
+            <td><span class="badge badge-affiliate">${escapeHtml(cls)}</span></td>
+            <td>
+                <span class="badge badge-full" style="font-size:9px;">Title</span>
+                <span class="badge badge-full" style="font-size:9px;">Schedule</span>
+                <span class="badge badge-full" style="font-size:9px;">Weather</span>
+                <span class="badge badge-full" style="font-size:9px;">Tagline</span>
+            </td>
+            <td><div class="report-preview">${escapeHtml(caption) || '<i style="opacity:0.5">Default copy</i>'}</div></td>
+            <td><span style="font-size:11px; color:var(--foam-dim);">${updated}<br><small>${escapeHtml(by)}</small></span></td>
+            <td style="text-align:right; white-space:nowrap;">
+                <button class="btn btn-ghost" onclick="openTemplateModal('${escapeHtml(id)}')" style="padding:4px 8px; font-size:11px;">
+                    <i data-lucide="edit-3" size="13"></i> Edit
+                </button>
+            </td>
+        </tr>`;
+    }).join("");
+
+    empty.style.display = rows.length ? "none" : "block";
+    if (window.lucide) lucide.createIcons();
+}
+
+// Open Template Modal (Create / Edit)
+async function openTemplateModal(templateId = null) {
+    editingTemplateId = templateId;
+    const isEdit = Boolean(templateId);
+
+    document.getElementById("tplModalTitle").textContent = isEdit ? "Edit Series Notice Template" : "New Series Notice Template";
+    document.getElementById("btnDeleteTemplate").style.display = isEdit ? "inline-flex" : "none";
+    document.getElementById("tplErrorBox").style.display = "none";
+    document.getElementById("tplModalStatus").className = "modal-status";
+
+    // Populate Series Select
+    const sSelect = document.getElementById("fTplSeries");
+    sSelect.innerHTML = seriesMetadata.map(s => {
+        const sid = gv(s, "ID");
+        const sname = gv(s, "SeriesName") || sid;
+        return `<option value="${escapeHtml(sid)}" data-name="${escapeHtml(sname)}" data-classes="${escapeHtml(gv(s, "AllowedClasses"))}">${escapeHtml(sname)}</option>`;
+    }).join("");
+
+    // Populate Class Select
+    const cSelect = document.getElementById("fTplClass");
+    cSelect.innerHTML = classNames.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+
+    // Populate Background Select from Drive
+    const bSelect = document.getElementById("fTplBgSelect");
+    bSelect.innerHTML = `<option value="">Default Club Artwork</option>`;
+    try {
+        const bgRes = await gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
+        (bgRes.files || []).forEach(f => {
+            const opt = document.createElement("option");
+            opt.value = f.id;
+            opt.textContent = f.name;
+            bSelect.appendChild(opt);
+        });
+    } catch(e) {
+        console.warn("Could not list background images:", e);
+    }
+
+    if (isEdit) {
+        const tpl = seriesTemplates.find(t => gv(t, "TemplateID") === templateId);
+        if (tpl) {
+            sSelect.value = gv(tpl, "SeriesID");
+            cSelect.value = gv(tpl, "Class");
+            bSelect.value = gv(tpl, "BackgroundImgID");
+            document.getElementById("fTplCaption").value = gv(tpl, "CaptionTemplate");
+            
+            const rawJson = gv(tpl, "TemplateJson");
+            if (rawJson) {
+                try {
+                    const parsed = JSON.parse(rawJson);
+                    if (parsed.placeholders) tplPlaceholdersState = parsed.placeholders;
+                } catch(e) {}
+            }
+        }
+    } else {
+        document.getElementById("fTplCaption").value = 
+`⛵ {{SERIES_NAME}} — Race Notice
+📅 {{RACE_DATE}} • Briefing: 13:00 hrs
+🌤️ Weather: {{WEATHER_SNIPPET}}
+✨ {{TAGLINE}}
+Visitors & new skippers welcome!`;
+
+        tplPlaceholdersState = {
+            title:    { top: 8,  left: 10, align: "center", size: "18px" },
+            schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
+            weather:  { top: 44, left: 56, align: "right",  size: "13px" },
+            tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+        };
+    }
+
+    updateCanvasBackground(bSelect.value);
+    applyPlaceholdersToVisualCanvas();
+    setActiveCanvasBlock("title");
+
+    document.getElementById("tplEditorModal").classList.add("open");
+    if (window.lucide) lucide.createIcons();
+}
+
+function closeTemplateModal() {
+    document.getElementById("tplEditorModal").classList.remove("open");
+    editingTemplateId = null;
+}
+
+// Visual Canvas Background
+function updateCanvasBackground(fileId) {
+    const img = document.getElementById("tplCanvasBg");
+    img.src = fileId 
+        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w800`
+        : "/Home/images/classes/smmc-logo.png";
+}
+document.getElementById("fTplBgSelect").addEventListener("change", e => updateCanvasBackground(e.target.value));
+
+// Upload image to Drive from Template Modal
+document.getElementById("btnUploadTplImg").addEventListener("click", () => document.getElementById("tplFileInput").click());
+document.getElementById("tplFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const btn = document.getElementById("btnUploadTplImg");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span>`;
+
+    try {
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const b64 = reader.result.split(",")[1];
+            const res = await gw({
+                action: "uploadNoticeBackground",
+                name: file.name,
+                mimeType: file.type,
+                data: b64
+            }, FILE_GATEWAY_URL);
+
+            if (res.error) throw new Error(res.error);
+
+            const bSelect = document.getElementById("fTplBgSelect");
+            const opt = document.createElement("option");
+            opt.value = res.fileId;
+            opt.textContent = `${file.name} (Uploaded)`;
+            opt.selected = true;
+            bSelect.appendChild(opt);
+
+            updateCanvasBackground(res.fileId);
+        };
+        reader.readAsDataURL(file);
+    } catch(err) {
+        alert("Upload failed: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+        e.target.value = "";
+    }
+});
+
+// Canvas Dragging & Styling Handlers
+function setupCanvasInteractions() {
+    const container = document.getElementById("tplCanvasContainer");
+    const draggables = document.querySelectorAll(".draggable-placeholder");
+
+    draggables.forEach(el => {
+        let isDragging = false;
+        let startX, startY, origLeft, origTop;
+
+        el.addEventListener("mousedown", e => {
+            isDragging = true;
+            setActiveCanvasBlock(el.dataset.key);
+            startX = e.clientX;
+            startY = e.clientY;
+            origLeft = el.offsetLeft;
+            origTop = el.offsetTop;
+            document.body.style.cursor = "move";
+        });
+
+        window.addEventListener("mousemove", e => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+
+            const cRect = container.getBoundingClientRect();
+            let newX = Math.max(0, Math.min(cRect.width - el.offsetWidth, origLeft + dx));
+            let newY = Math.max(0, Math.min(cRect.height - el.offsetHeight, origTop + dy));
+
+            const pctLeft = Math.round((newX / cRect.width) * 100);
+            const pctTop  = Math.round((newY / cRect.height) * 100);
+
+            el.style.left = pctLeft + "%";
+            el.style.top  = pctTop + "%";
+            el.style.right = "auto";
+            el.style.bottom = "auto";
+
+            if (tplPlaceholdersState[el.dataset.key]) {
+                tplPlaceholdersState[el.dataset.key].left = pctLeft;
+                tplPlaceholdersState[el.dataset.key].top = pctTop;
+            }
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (isDragging) {
+                isDragging = false;
+                document.body.style.cursor = "default";
+            }
+        });
+    });
+}
+
+function setActiveCanvasBlock(blockKey) {
+    currentTplBlock = blockKey;
+    document.querySelectorAll(".draggable-placeholder").forEach(el => {
+        el.classList.toggle("active-block", el.dataset.key === blockKey);
+    });
+    document.getElementById("activeBlockSelect").value = blockKey;
+
+    const cfg = tplPlaceholdersState[blockKey] || {};
+    document.querySelectorAll(".tpl-align-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.align === (cfg.align || "center"));
+    });
+    document.getElementById("activeFontSizeSelect").value = cfg.size || "14px";
+}
+
+document.getElementById("activeBlockSelect").addEventListener("change", e => setActiveCanvasBlock(e.target.value));
+
+document.querySelectorAll(".tpl-align-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const align = btn.dataset.align;
+        const target = document.getElementById("ph-" + currentTplBlock);
+        if (target) target.style.textAlign = align;
+        if (tplPlaceholdersState[currentTplBlock]) tplPlaceholdersState[currentTplBlock].align = align;
+    });
+});
+
+document.getElementById("activeFontSizeSelect").addEventListener("change", e => {
+    const size = e.target.value;
+    const target = document.getElementById("ph-" + currentTplBlock);
+    if (target) {
+        const span = target.querySelector(".ph-text");
+        if (span) span.style.fontSize = size;
+    }
+    if (tplPlaceholdersState[currentTplBlock]) tplPlaceholdersState[currentTplBlock].size = size;
+});
+
+document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
+    tplPlaceholdersState = {
+        title:    { top: 8,  left: 10, align: "center", size: "18px" },
+        schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
+        weather:  { top: 44, left: 56, align: "right",  size: "13px" },
+        tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+    };
+    applyPlaceholdersToVisualCanvas();
+});
+
+function applyPlaceholdersToVisualCanvas() {
+    Object.entries(tplPlaceholdersState).forEach(([k, cfg]) => {
+        const el = document.getElementById("ph-" + k);
+        if (!el) return;
+        el.style.top = cfg.top + "%";
+        el.style.left = cfg.left + "%";
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+        el.style.textAlign = cfg.align || "left";
+        const span = el.querySelector(".ph-text");
+        if (span && cfg.size) span.style.fontSize = cfg.size;
+    });
+}
+
+// Insert Default Blocks in caption textarea
+document.getElementById("btnInsertTemplateBlocks").addEventListener("click", () => {
+    document.getElementById("fTplCaption").value = 
+`[AI_BLOCK: HEADER]
+⛵ {{SERIES_NAME}} — Round Notice
+📅 {{RACE_DATE}} • Briefing: 13:00 hrs
+
+[AI_BLOCK: CONDITIONS]
+🌤️ Forecast: {{WEATHER_SNIPPET}}
+
+[AI_BLOCK: TAGLINE]
+✨ {{TAGLINE}}
+
+[AI_BLOCK: CTA]
+Spectators and guest skippers welcome!`;
+});
+
+// Save Template (Create or Update)
+document.getElementById("btnSaveTemplate").addEventListener("click", async () => {
+    const btn = document.getElementById("btnSaveTemplate");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Saving…`;
+
+    const sSelect = document.getElementById("fTplSeries");
+    const selectedOption = sSelect.options[sSelect.selectedIndex];
+    const seriesId = sSelect.value;
+    const seriesName = selectedOption ? selectedOption.dataset.name : seriesId;
+    const className = document.getElementById("fTplClass").value;
+    const bgImageId = document.getElementById("fTplBgSelect").value;
+    const caption = document.getElementById("fTplCaption").value;
+
+    const u = JSON.parse(localStorage.getItem("SMMC_USER") || "{}");
+    const userStamp = u.name || u.email || "Coordinator";
+    const nowIso = new Date().toISOString();
+
+    const tplData = {
+        SeriesID: seriesId,
+        SeriesName: seriesName,
+        Class: className,
+        BackgroundImgID: bgImageId,
+        TemplateJson: JSON.stringify({ placeholders: tplPlaceholdersState }),
+        CaptionTemplate: caption,
+        UpdatedBy: userStamp,
+        UpdatedAt: nowIso
+    };
+
+    try {
+        if (editingTemplateId) {
+            await updateSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, editingTemplateId, tplData);
+        } else {
+            tplData.TemplateID = "TPL-" + Utilities.getUuid().replace(/-/g,"").slice(0, 8).toUpperCase();
+            await appendSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, tplData);
+        }
+
+        // Also update Series table directly for immediate cross-module sync
+        await updateSheet(DOMAIN.racing, "Series", seriesId, {
+            NoticeImageID: bgImageId,
+            NoticeTemplateJson: tplData.TemplateJson
+        }).catch(err => console.warn("Series direct update non-critical fallback:", err));
+
+        const statusEl = document.getElementById("tplModalStatus");
+        statusEl.className = "modal-status visible success";
+        statusEl.textContent = "Template saved successfully!";
+
+        await loadTemplates();
+        setTimeout(closeTemplateModal, 700);
+    } catch(err) {
+        document.getElementById("tplErrorBox").textContent = "Save failed: " + err.message;
+        document.getElementById("tplErrorBox").style.display = "block";
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+});
+
+// Delete Template
+document.getElementById("btnDeleteTemplate").addEventListener("click", async () => {
+    if (!editingTemplateId) return;
+    if (!confirm("Are you sure you want to delete this Series Template?")) return;
+
+    const btn = document.getElementById("btnDeleteTemplate");
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Deleting…`;
+
+    try {
+        await deleteRow(QUEUE_DOMAIN, TEMPLATES_SHEET, editingTemplateId);
+        await loadTemplates();
+        closeTemplateModal();
+    } catch(err) {
+        alert("Delete failed: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Delete Template";
+    }
+});
+
+// Wire up event listeners
+document.getElementById("newTemplateBtn").addEventListener("click", () => openTemplateModal());
+document.getElementById("tplModalClose").addEventListener("click", closeTemplateModal);
+document.getElementById("tplModalCancel").addEventListener("click", closeTemplateModal);
+
+document.getElementById("searchTemplates").addEventListener("input", renderTemplatesTable);
+document.getElementById("filterTplClass").addEventListener("change", renderTemplatesTable);
+document.getElementById("filterTplSeries").addEventListener("change", renderTemplatesTable);
+document.getElementById("refreshTemplatesBtn").addEventListener("click", loadTemplates);
+
+// Auto-fill Class when Series changes in Modal
+document.getElementById("fTplSeries").addEventListener("change", e => {
+    const opt = e.target.options[e.target.selectedIndex];
+    if (opt && opt.dataset.classes) {
+        const firstCls = opt.dataset.classes.split(",")[0].trim();
+        if (firstCls) document.getElementById("fTplClass").value = firstCls;
+    }
+});
+
+// Init visual canvas drag interaction on load
+setupCanvasInteractions();
+
 // Initialise drag handles on page load
 makePlaceholdersDraggable();
-setActiveBlock("title");
+setActiveBlock("title");    
 
 /* Init */
 Promise.all([
