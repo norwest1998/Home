@@ -1476,81 +1476,6 @@ document.getElementById("tplFileInput").addEventListener("change", async (e) => 
     }
 });
 
-// Drag-and-drop placeholder positioning
-function makePlaceholdersDraggable() {
-    const container = document.getElementById("tplCanvasContainer");
-    const draggables = document.querySelectorAll(".draggable-placeholder");
-
-    draggables.forEach(el => {
-        let isDragging = false;
-        let startX, startY, origLeft, origTop;
-
-        el.addEventListener("mousedown", e => {
-            isDragging = true;
-            setActiveBlock(el.dataset.key);
-            startX = e.clientX;
-            startY = e.clientY;
-            origLeft = el.offsetLeft;
-            origTop = el.offsetTop;
-            document.body.style.cursor = "move";
-        });
-
-        window.addEventListener("mousemove", e => {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-
-            const cRect = container.getBoundingClientRect();
-            let newX = origLeft + dx;
-            let newY = origTop + dy;
-
-            // Constrain inside container
-            newX = Math.max(0, Math.min(cRect.width - el.offsetWidth, newX));
-            newY = Math.max(0, Math.min(cRect.height - el.offsetHeight, newY));
-
-            const pctLeft = Math.round((newX / cRect.width) * 100);
-            const pctTop  = Math.round((newY / cRect.height) * 100);
-
-            el.style.left = pctLeft + "%";
-            el.style.top  = pctTop + "%";
-            el.style.right = "auto";
-            el.style.bottom = "auto";
-
-            if (templateState.placeholders[el.dataset.key]) {
-                templateState.placeholders[el.dataset.key].left = pctLeft;
-                templateState.placeholders[el.dataset.key].top = pctTop;
-            }
-        });
-
-        window.addEventListener("mouseup", () => {
-            if (isDragging) {
-                isDragging = false;
-                document.body.style.cursor = "default";
-            }
-        });
-    });
-}
-
-function setActiveBlock(blockKey) {
-    activeBlockId = blockKey;
-    document.querySelectorAll(".draggable-placeholder").forEach(el => {
-        el.classList.toggle("active-block", el.dataset.key === blockKey);
-    });
-    document.getElementById("tplActiveBlockSelect").value = blockKey;
-    
-    const cfg = templateState.placeholders[blockKey];
-    if (cfg) {
-        document.querySelectorAll(".tpl-align-btn").forEach(b => {
-            b.classList.toggle("active", b.dataset.align === (cfg.align || "left"));
-        });
-        document.getElementById("tplFontSizeSelect").value = cfg.size || "14px";
-    }
-}
-
-document.getElementById("tplActiveBlockSelect").addEventListener("change", e => {
-    setActiveBlock(e.target.value);
-});
-
 // Alignment buttons
 document.querySelectorAll(".tpl-align-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -2148,11 +2073,7 @@ document.getElementById("fTplSeries").addEventListener("change", e => {
 });
 
 // Init visual canvas drag interaction on load
-setupCanvasInteractions();
-
-// Initialise drag handles on page load
-makePlaceholdersDraggable();
-setActiveBlock("title");    
+setupCanvasInteractions();  
 
 /* Init */
 Promise.all([
