@@ -168,6 +168,44 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     margin-bottom: 2px;
 }
 
+.draggable-placeholder {
+    position: absolute;
+    background: rgba(7, 27, 44, 0.78);
+    border: 1.5px dashed var(--glow);
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: var(--foam);
+    cursor: move;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    transition: box-shadow 0.15s, border-color 0.15s;
+    max-width: 90%;
+}
+.draggable-placeholder.active-block {
+    border-color: #fbbf24;
+    border-style: solid;
+    box-shadow: 0 0 14px rgba(251,191,36,0.45);
+}
+.draggable-placeholder .drag-handle {
+    font-family: var(--font-data);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--glow);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 2px;
+    cursor: grab;
+}
+.draggable-placeholder.active-block .drag-handle {
+    color: #fbbf24;
+}
+.tpl-align-btn.active {
+    background: rgba(94,234,212,0.25);
+    border-color: var(--glow);
+    color: var(--glow);
+}
+
 </style>
 </head>
 <body>
@@ -202,10 +240,14 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 <span class="dot"></span>
                 <h3>Social Media Queue</h3>
             </div>
-            <!-- Moved to top right: hidden by default until items are detected -->
-            <button class="btn btn-primary" id="processQueueBtn" style="display:none; padding:7px 14px; font-size:12px; background:var(--glow); color:var(--ocean-deep); flex-shrink:0;">
-                <i data-lucide="play" size="14"></i> Process Queue Now
-            </button>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <button class="btn btn-ghost" id="openTemplateDesignerBtn" style="padding:6px 12px; font-size:12px;">
+                    <i data-lucide="layout-template" size="14"></i> Series Template Designer
+                </button>
+                <button class="btn btn-primary" id="processQueueBtn" style="display:none; padding:7px 14px; font-size:12px; background:var(--glow); color:var(--ocean-deep); flex-shrink:0;">
+                    <i data-lucide="play" size="14"></i> Process Queue Now
+                </button>
+            </div>
         </div>
         <div class="tab-content active">
             <div class="media-toolbar">
@@ -378,6 +420,115 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     </button>
                     <button class="btn btn-primary" id="modalActionBtn" style="background:var(--glow); color:var(--ocean-deep);">
                         Save &amp; Re-queue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- ===================== SERIES TEMPLATE DESIGNER MODAL ===================== -->
+    <div class="modal-overlay" id="templateDesignerModal">
+        <div class="modal" style="max-width: 900px;">
+            <div class="modal-header">
+                <div>
+                    <h3 style="font-size:18px; color:var(--foam); margin-bottom:2px;">Series Notice Template &amp; Placeholder Designer</h3>
+                    <p style="font-size:12px; color:var(--foam-dim); margin:0;">Upload a series background image and drag or style text placeholders for AI and automated rendering.</p>
+                </div>
+                <button class="modal-close" id="closeTemplateDesignerBtn">✕</button>
+            </div>
+
+            <!-- Series & Image Selection Bar -->
+            <div class="form-row triple" style="align-items:flex-end;">
+                <div class="form-group">
+                    <label>Target Series</label>
+                    <select id="tplSeriesSelect" class="glass-select" style="width:100%;"></select>
+                </div>
+                <div class="form-group">
+                    <label>Template Background Picture</label>
+                    <div style="display:flex; gap:8px;">
+                        <select id="tplBgSelect" class="glass-select" style="flex:1;"></select>
+                        <button type="button" class="btn btn-ghost" id="tplUploadBtn" style="padding:4px 10px; font-size:11px;">
+                            <i data-lucide="upload" size="13"></i> Upload
+                        </button>
+                        <input type="file" id="tplFileInput" accept="image/png, image/jpeg, image/webp" style="display:none;">
+                    </div>
+                </div>
+                <div class="form-group" style="justify-content:flex-end;">
+                    <button type="button" class="btn btn-ghost" id="btnAutoLayoutBlocks" style="padding:8px 12px; font-size:11.5px; color:var(--glow); border-color:rgba(94,234,212,0.3);">
+                        <i data-lucide="wand-2" size="13"></i> AI Auto-Layout Placeholders
+                    </button>
+                </div>
+            </div>
+
+            <!-- Placeholder Styling Controls Bar -->
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.25); border:1px solid var(--glass-border); padding:8px 14px; border-radius:8px;">
+                <span style="font-size:11px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Active Block:</span>
+                <select id="tplActiveBlockSelect" class="glass-select" style="min-width:140px; padding:3px 24px 3px 8px; font-size:11px;">
+                    <option value="title">Title ({{SERIES_NAME}})</option>
+                    <option value="schedule">Schedule ({{RACE_DATE}})</option>
+                    <option value="weather">Weather ({{WEATHER_SNIPPET}})</option>
+                    <option value="tagline">Tagline ({{TAGLINE}})</option>
+                </select>
+                
+                <span style="font-size:11px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-left:8px;">Align:</span>
+                <div style="display:flex; gap:2px;">
+                    <button type="button" class="btn btn-ghost tpl-align-btn" data-align="left" style="padding:3px 8px; font-size:11px;">Left</button>
+                    <button type="button" class="btn btn-ghost tpl-align-btn active" data-align="center" style="padding:3px 8px; font-size:11px;">Center</button>
+                    <button type="button" class="btn btn-ghost tpl-align-btn" data-align="right" style="padding:3px 8px; font-size:11px;">Right</button>
+                </div>
+
+                <span style="font-size:11px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-left:8px;">Size:</span>
+                <select id="tplFontSizeSelect" class="glass-select" style="min-width:80px; padding:3px 20px 3px 8px; font-size:11px;">
+                    <option value="12px">Small</option>
+                    <option value="14px" selected>Normal</option>
+                    <option value="18px">Large</option>
+                    <option value="22px">Extra Large</option>
+                </select>
+            </div>
+
+            <!-- Interactive Visual Canvas Stage -->
+            <div class="form-row full">
+                <div class="form-group">
+                    <label>Visual Placement Canvas (Drag placeholders to position)</label>
+                    <div id="tplCanvasContainer" style="position:relative; width:100%; height:380px; background:#071b2c; border:1px solid var(--glass-border); border-radius:12px; overflow:hidden; user-select:none; display:flex; align-items:center; justify-content:center;">
+                        <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" style="width:100%; height:100%; object-fit:cover; opacity:0.85; pointer-events:none;">
+                        
+                        <!-- Draggable Block 1: Title -->
+                        <div class="draggable-placeholder" id="ph-title" data-key="title" style="top:8%; left:10%; right:10%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: TITLE]</div>
+                            <span class="ph-text" style="font-size:16px; font-weight:700;">{{SERIES_NAME}} — Round Notice</span>
+                        </div>
+
+                        <!-- Draggable Block 2: Schedule -->
+                        <div class="draggable-placeholder" id="ph-schedule" data-key="schedule" style="top:42%; left:8%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: SCHEDULE]</div>
+                            <span class="ph-text" style="font-size:13px;">📅 {{RACE_DATE}} • ⏰ Briefing: 13:00 hrs</span>
+                        </div>
+
+                        <!-- Draggable Block 3: Weather Card -->
+                        <div class="draggable-placeholder" id="ph-weather" data-key="weather" style="top:42%; right:8%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: WEATHER]</div>
+                            <span class="ph-text" style="font-size:12.5px; color:var(--glow);">🌤️ Forecast: {{WEATHER_SNIPPET}}</span>
+                        </div>
+
+                        <!-- Draggable Block 4: Tagline Ribbon -->
+                        <div class="draggable-placeholder" id="ph-tagline" data-key="tagline" style="bottom:8%; left:12%; right:12%;">
+                            <div class="drag-handle"><i data-lucide="grip-vertical" size="12"></i> [AI_BLOCK: TAGLINE]</div>
+                            <span class="ph-text" style="font-size:13px; color:#fbbf24;">✨ {{TAGLINE}}</span>
+                        </div>
+                    </div>
+                    <span style="font-size:11px; color:var(--foam-dim); margin-top:4px;">
+                        <i data-lucide="info" size="12" style="vertical-align:-2px;"></i> Coordinates are stored as relative percentages so placeholders adapt seamlessly to Facebook export resolution.
+                    </span>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="justify-content:space-between;">
+                <span class="modal-status" id="tplModalStatus"></span>
+                <div style="display:flex; gap:10px;">
+                    <button type="button" class="btn btn-ghost" id="tplCancelBtn">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="tplSaveTemplateBtn" style="background:var(--glow); color:var(--ocean-deep);">
+                        <i data-lucide="save" size="14"></i> Save Series Template
                     </button>
                 </div>
             </div>
@@ -985,6 +1136,329 @@ document.getElementById("modalCancel").addEventListener("click", closeModal);
 document.getElementById("modalSave").addEventListener("click", () => savePost(false));
 document.getElementById("modalActionBtn").addEventListener("click", () => savePost(true));
 document.getElementById("postModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
+
+/* =========================================================================
+   SERIES NOTICE TEMPLATE & PLACEHOLDER DESIGNER CONTROLLER
+   ========================================================================= */
+let seriesList = [];
+let seriesTemplates = {};
+let activeBlockId = "title";
+
+const templateState = {
+    seriesId: "",
+    fileId: "",
+    placeholders: {
+        title:    { top: 8,  left: 10, align: "center", size: "18px" },
+        schedule: { top: 42, left: 8,  align: "left",   size: "13px" },
+        weather:  { top: 42, left: 55, align: "right",  size: "12.5px" },
+        tagline:  { top: 82, left: 12, align: "center", size: "13px" }
+    }
+};
+
+// Initialize Designer Trigger
+document.getElementById("openTemplateDesignerBtn").addEventListener("click", async () => {
+    document.getElementById("templateDesignerModal").classList.add("open");
+    await loadTemplateDesignerData();
+});
+
+document.getElementById("closeTemplateDesignerBtn").addEventListener("click", () => {
+    document.getElementById("templateDesignerModal").classList.remove("open");
+});
+document.getElementById("tplCancelBtn").addEventListener("click", () => {
+    document.getElementById("templateDesignerModal").classList.remove("open");
+});
+
+async function loadTemplateDesignerData() {
+    try {
+        const [seriesRows, bgRes] = await Promise.all([
+            fetchSheet(DOMAIN.racing, "Series").catch(() => []),
+            gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL).catch(() => ({ files: [] }))
+        ]);
+
+        seriesList = seriesRows;
+        
+        // Populate Series dropdown
+        const sSelect = document.getElementById("tplSeriesSelect");
+        sSelect.innerHTML = seriesList.map(s => {
+            const sid = gv(s, "ID");
+            const sname = gv(s, "SeriesName") || sid;
+            return `<option value="${escapeHtml(sid)}">${escapeHtml(sname)}</option>`;
+        }).join("");
+
+        // Populate Drive Background images
+        const bSelect = document.getElementById("tplBgSelect");
+        bSelect.innerHTML = `<option value="">Club Default Graphic</option>` + (bgRes.files || []).map(f => {
+            return `<option value="${f.id}">${escapeHtml(f.name)}</option>`;
+        }).join("");
+
+        if (seriesList.length > 0) {
+            onSeriesSelected(gv(seriesList[0], "ID"));
+        }
+    } catch(err) {
+        console.error("Failed to load template designer assets:", err);
+    }
+}
+
+document.getElementById("tplSeriesSelect").addEventListener("change", e => {
+    onSeriesSelected(e.target.value);
+});
+
+function onSeriesSelected(seriesId) {
+    templateState.seriesId = seriesId;
+    const s = seriesList.find(x => gv(x, "ID") === seriesId);
+    if (!s) return;
+
+    // Check existing NoticeImageID and NoticeTemplateJson
+    const imgId = gv(s, "NoticeImageID", "NoticeImage", "Insignia");
+    const tplJson = gv(s, "NoticeTemplateJson", "TemplateJson");
+
+    if (imgId) {
+        document.getElementById("tplBgSelect").value = imgId;
+        updateDesignerCanvasBg(imgId);
+    } else {
+        updateDesignerCanvasBg("");
+    }
+
+    if (tplJson) {
+        try {
+            const parsed = JSON.parse(tplJson);
+            if (parsed.placeholders) {
+                templateState.placeholders = parsed.placeholders;
+                applyPlaceholdersToCanvas();
+            }
+        } catch(e) {
+            console.warn("Could not parse series template JSON:", e);
+        }
+    }
+}
+
+// Background Image preview update
+function updateDesignerCanvasBg(fileId) {
+    templateState.fileId = fileId;
+    const img = document.getElementById("tplCanvasBg");
+    img.src = fileId 
+        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1000`
+        : "/Home/images/classes/smmc-logo.png";
+}
+
+document.getElementById("tplBgSelect").addEventListener("change", e => {
+    updateDesignerCanvasBg(e.target.value);
+});
+
+// Upload New Background directly from Template Designer
+document.getElementById("tplUploadBtn").addEventListener("click", () => {
+    document.getElementById("tplFileInput").click();
+});
+
+document.getElementById("tplFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const btn = document.getElementById("tplUploadBtn");
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span>`;
+
+    try {
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const b64 = reader.result.split(",")[1];
+            const res = await gw({
+                action: "uploadNoticeBackground",
+                name: file.name,
+                mimeType: file.type,
+                data: b64
+            }, FILE_GATEWAY_URL);
+
+            if (res.error) throw new Error(res.error);
+
+            const bSelect = document.getElementById("tplBgSelect");
+            const opt = document.createElement("option");
+            opt.value = res.fileId;
+            opt.textContent = `${file.name} (Uploaded)`;
+            opt.selected = true;
+            bSelect.appendChild(opt);
+
+            updateDesignerCanvasBg(res.fileId);
+            showTplStatus("Picture uploaded to Drive!", "success");
+        };
+        reader.readAsDataURL(file);
+    } catch(err) {
+        alert("Upload failed: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        e.target.value = "";
+    }
+});
+
+// Drag-and-drop placeholder positioning
+function makePlaceholdersDraggable() {
+    const container = document.getElementById("tplCanvasContainer");
+    const draggables = document.querySelectorAll(".draggable-placeholder");
+
+    draggables.forEach(el => {
+        let isDragging = false;
+        let startX, startY, origLeft, origTop;
+
+        el.addEventListener("mousedown", e => {
+            isDragging = true;
+            setActiveBlock(el.dataset.key);
+            startX = e.clientX;
+            startY = e.clientY;
+            origLeft = el.offsetLeft;
+            origTop = el.offsetTop;
+            document.body.style.cursor = "move";
+        });
+
+        window.addEventListener("mousemove", e => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+
+            const cRect = container.getBoundingClientRect();
+            let newX = origLeft + dx;
+            let newY = origTop + dy;
+
+            // Constrain inside container
+            newX = Math.max(0, Math.min(cRect.width - el.offsetWidth, newX));
+            newY = Math.max(0, Math.min(cRect.height - el.offsetHeight, newY));
+
+            const pctLeft = Math.round((newX / cRect.width) * 100);
+            const pctTop  = Math.round((newY / cRect.height) * 100);
+
+            el.style.left = pctLeft + "%";
+            el.style.top  = pctTop + "%";
+            el.style.right = "auto";
+            el.style.bottom = "auto";
+
+            if (templateState.placeholders[el.dataset.key]) {
+                templateState.placeholders[el.dataset.key].left = pctLeft;
+                templateState.placeholders[el.dataset.key].top = pctTop;
+            }
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (isDragging) {
+                isDragging = false;
+                document.body.style.cursor = "default";
+            }
+        });
+    });
+}
+
+function setActiveBlock(blockKey) {
+    activeBlockId = blockKey;
+    document.querySelectorAll(".draggable-placeholder").forEach(el => {
+        el.classList.toggle("active-block", el.dataset.key === blockKey);
+    });
+    document.getElementById("tplActiveBlockSelect").value = blockKey;
+    
+    const cfg = templateState.placeholders[blockKey];
+    if (cfg) {
+        document.querySelectorAll(".tpl-align-btn").forEach(b => {
+            b.classList.toggle("active", b.dataset.align === (cfg.align || "left"));
+        });
+        document.getElementById("tplFontSizeSelect").value = cfg.size || "14px";
+    }
+}
+
+document.getElementById("tplActiveBlockSelect").addEventListener("change", e => {
+    setActiveBlock(e.target.value);
+});
+
+// Alignment buttons
+document.querySelectorAll(".tpl-align-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const align = btn.dataset.align;
+        const target = document.getElementById("ph-" + activeBlockId);
+        if (target) target.style.textAlign = align;
+        if (templateState.placeholders[activeBlockId]) {
+            templateState.placeholders[activeBlockId].align = align;
+        }
+    });
+});
+
+// Font size dropdown
+document.getElementById("tplFontSizeSelect").addEventListener("change", e => {
+    const size = e.target.value;
+    const target = document.getElementById("ph-" + activeBlockId);
+    if (target) {
+        const textSpan = target.querySelector(".ph-text");
+        if (textSpan) textSpan.style.fontSize = size;
+    }
+    if (templateState.placeholders[activeBlockId]) {
+        templateState.placeholders[activeBlockId].size = size;
+    }
+});
+
+// AI Auto-Layout default placement
+document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
+    templateState.placeholders = {
+        title:    { top: 8,  left: 10, align: "center", size: "18px" },
+        schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
+        weather:  { top: 44, left: 56, align: "right",  size: "12.5px" },
+        tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+    };
+    applyPlaceholdersToCanvas();
+    showTplStatus("Placeholders reset to standard layout", "success");
+});
+
+function applyPlaceholdersToCanvas() {
+    Object.entries(templateState.placeholders).forEach(([k, cfg]) => {
+        const el = document.getElementById("ph-" + k);
+        if (!el) return;
+        el.style.top = cfg.top + "%";
+        el.style.left = cfg.left + "%";
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+        el.style.textAlign = cfg.align || "left";
+        const tSpan = el.querySelector(".ph-text");
+        if (tSpan && cfg.size) tSpan.style.fontSize = cfg.size;
+    });
+}
+
+// Save Series Notice Template
+document.getElementById("tplSaveTemplateBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("tplSaveTemplateBtn");
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Saving...`;
+
+    try {
+        const payload = {
+            action: "saveSeriesNoticeTemplate",
+            seriesId: templateState.seriesId,
+            fileId: templateState.fileId,
+            templateJson: JSON.stringify(templateState)
+        };
+
+        const res = await gw(payload, GATEWAY_URL);
+        if (res.error) throw new Error(res.error);
+
+        showTplStatus("Series template & placeholders saved successfully!", "success");
+        setTimeout(() => {
+            document.getElementById("templateDesignerModal").classList.remove("open");
+        }, 1000);
+    } catch(err) {
+        showTplStatus("Save failed: " + err.message, "error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }
+});
+
+function showTplStatus(msg, type) {
+    const el = document.getElementById("tplModalStatus");
+    el.textContent = msg;
+    el.className = `modal-status visible ${type}`;
+}
+
+// Initialise drag handles on page load
+makePlaceholdersDraggable();
+setActiveBlock("title");
 
 /* Init */
 Promise.all([
