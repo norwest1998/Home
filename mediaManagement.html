@@ -685,16 +685,17 @@ async function openModal(keyOrIdx) {
         document.getElementById("fSheetId").value = shId;
 
         previewBox.innerHTML = `<span class="spinner"></span> <span style="font-size:12px;color:var(--foam-dim);">Generating live preview...</span>`;
-        const res = await gwGet({ action: "previewFacebookImage" }, FILE_GATEWAY_URL);
-        try {
-            if (res && res.imageBase64) {
-                previewBox.innerHTML = `<img src="${res.imageBase64}" style="max-width:100%; border-radius:4px; border:1px solid rgba(255,255,255,0.1);">`;
-            } else {
-                previewBox.innerHTML = `<span style="color:var(--foam-dim); font-size:12px;">No preview available.</span>`;
-            }
-        } catch (e) {
-            previewBox.innerHTML = `<span style="color:#ff6b6b; font-size:12px;">Failed to load preview: ${err.message}</span>`;
-        }
+        gw({ action: "previewFacebookImage", spreadsheetId: ssId, sheetId: shId }, FB_GATEWAY_URL)
+            .then(res => {
+                if (res && res.imageBase64) {
+                    previewBox.innerHTML = `<img src="${res.imageBase64}" style="max-width:100%; border-radius:4px; border:1px solid rgba(255,255,255,0.1);">`;
+                } else {
+                    previewBox.innerHTML = `<span style="color:var(--foam-dim); font-size:12px;">No preview available.</span>`;
+                }
+            })
+            .catch(err => {
+                previewBox.innerHTML = `<span style="color:#ff6b6b; font-size:12px;">Failed to load preview: ${err.message}</span>`;
+            });
     }
 
     document.getElementById("modalStatus").className = "modal-status";
@@ -751,7 +752,7 @@ async function savePost(isQueueAction) {
 
             // Re-run processor immediately if post was failed or previously posted
             if (isFailedStatus(currentStatus) || currentStatus === "POSTED") {
-                await gwGet({ action: "processFacebookQueue"}, FB_GATEWAY_URL)
+                await gw({ action: "processFacebookQueue" }, FB_GATEWAY_URL);
             }
 
             const msg = currentStatus === "DRAFT" ? "Notice approved and queued!" : "Post reset and re-queued!";
