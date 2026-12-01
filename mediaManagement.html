@@ -2007,7 +2007,11 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
         if (editingTemplateId) {
             await updateSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, editingTemplateId, tplData);
         } else {
-            tplData.TemplateID = "TPL-" + Utilities.getUuid().replace(/-/g,"").slice(0, 8).toUpperCase();
+            const randomSuffix = (window.crypto && crypto.randomUUID) 
+                ? crypto.randomUUID().replace(/-/g, "").slice(0, 8) 
+                : Math.random().toString(36).substring(2, 10);
+
+            tplData.TemplateID = "TPL-" + randomSuffix.toUpperCase();
             await appendSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, tplData);
         }
 
