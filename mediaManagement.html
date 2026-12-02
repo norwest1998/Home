@@ -249,6 +249,22 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     display: block;
 }
 
+/* Review Mode State on the Visual Canvas */
+.tpl-review-active .draggable-placeholder {
+    border-style: solid !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    background: rgba(7, 27, 44, 0.88) !important;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.65) !important;
+    cursor: default !important;
+}
+.tpl-review-active .draggable-placeholder .drag-handle {
+    display: none !important; /* Hides block token label during review */
+}
+.tpl-review-active .draggable-placeholder.active-block {
+    border-color: var(--glow) !important;
+    box-shadow: 0 0 10px rgba(94,234,212,0.3) !important;
+}
+
 </style>
 </head>
 <body>
@@ -568,6 +584,9 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 <button type="button" class="btn btn-ghost" id="btnAutoLayoutBlocks" style="margin-left:auto; padding:4px 10px; font-size:11px; color:var(--glow); border-color:rgba(94,234,212,0.3);">
                     <i data-lucide="wand-2" size="12"></i> Auto-Place Blocks
                 </button>
+                <button type="button" class="btn btn-ghost" id="btnToggleTplReview" style="padding:4px 12px; font-size:11.5px; color:var(--glow); border-color:rgba(94,234,212,0.4); background:rgba(94,234,212,0.1);">
+                    <i data-lucide="eye" size="13"></i> Review with Sample Data
+                </button>
             </div>
 
             <!-- Visual Canvas Stage -->
@@ -612,7 +631,20 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <textarea id="fTplCaption" placeholder="Default caption structure with {{PLACEHOLDERS}}..." style="min-height:90px;"></textarea>
                 </div>
             </div>
-
+            <!-- Simulated Facebook Feed Preview (Visible in Review Mode) -->
+            <div id="simulatedFacebookCard" style="display:none; margin-top:12px; background:rgba(15, 37, 53, 0.7); border:1px solid rgba(94,234,212,0.25); border-radius:10px; padding:14px;">
+                <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                    <div style="width:36px; height:36px; border-radius:50%; background:#164a56; display:flex; align-items:center; justify-content:center; border:1px solid var(--glow);">
+                        <i data-lucide="sailboat" size="18" style="color:var(--glow);"></i>
+                    </div>
+                    <div>
+                        <strong style="color:var(--foam); font-size:13px; display:block;">Sydney Maritime Modellers Club Inc.</strong>
+                        <span style="font-size:11px; color:var(--foam-dim);">Simulated Event Notice • Just now · 🌐</span>
+                    </div>
+                    <span class="badge badge-full" style="margin-left:auto; font-size:10px;">LIVE MOCK REVIEW</span>
+                </div>
+                <div id="simulatedCaptionBody" style="white-space:pre-wrap; font-size:12.5px; color:var(--foam); line-height:1.5; background:rgba(0,0,0,0.2); padding:12px; border-radius:8px; border:1px solid var(--glass-border);"></div>
+            </div>
             <div class="modal-footer" style="justify-content:space-between;">
                 <button type="button" class="btn btn-ghost" id="btnDeleteTemplate" style="color:#ff6b6b; display:none;">Delete Template</button>
                 <div style="display:flex; gap:10px; align-items:center; margin-left:auto;">
@@ -1586,6 +1618,7 @@ let seriesMetadata = [];
 let editingTemplateId = null;
 let currentTplBlock = "title";
 let activeBlockId = "title";
+let isReviewModeActive = false;
 
 let tplPlaceholdersState = {
     title:    { top: 8,  left: 10, align: "center", size: "18px" },
@@ -1722,6 +1755,7 @@ function renderTemplatesTable() {
 async function openTemplateModal(templateId = null) {
     editingTemplateId = templateId;
     const isEdit = Boolean(templateId);
+    toggleTemplateReviewMode(false);
 
     document.getElementById("tplModalTitle").textContent = isEdit ? "Edit Series Notice Template" : "New Series Notice Template";
     document.getElementById("btnDeleteTemplate").style.display = isEdit ? "inline-flex" : "none";
@@ -2134,6 +2168,133 @@ document.getElementById("btnDeleteTemplate").addEventListener("click", async () 
     } finally {
         btn.disabled = false;
         btn.textContent = "Delete Template";
+    }
+});
+
+/* =========================================================================
+   MAKESHIFT DATA GENERATOR & REVIEW CONTROLLER
+   ========================================================================= */
+
+
+// Generates dynamic, realistic mock race data tailored to the selected Series
+function generateMakeshiftSeriesData(seriesId) {
+    const s = seriesMetadata.find(x => gv(x, "ID") === seriesId) || {};
+    const sName = gv(s, "SeriesName") || seriesId || "Club Championship";
+    const sClasses = gv(s, "AllowedClasses") || "All Fleet Classes";
+    const sTime = gv(s, "Time") || "13:00";
+    const sCoord = gv(s, "Coordinator") || "Race Officer";
+
+    // Calculate next upcoming race weekend (e.g. Next Saturday)
+    const today = new Date();
+    const daysUntilWeekend = ((6 - today.getDay() + 7) % 7) || 7;
+    const raceDateObj = new Date(today.getTime() + daysUntilWeekend * 86400000);
+    const dateFormatted = raceDateObj.toLocaleDateString("en-AU", { 
+        weekday: "long", 
+        day: "numeric", 
+        month: "short", 
+        year: "numeric" 
+    });
+
+    const parsedTime = sTime.includes(":") ? `${sTime} hrs` : `${sTime}:00 hrs`;
+
+    return {
+        SERIES_NAME: sName,
+        EVENT_NAME: `${sName} — Round 4`,
+        RACE_DATE: dateFormatted,
+        START_TIME: parsedTime,
+        WEATHER_SNIPPET: "Wind ESE 9–14 kts, Temp 24°C • Rig #1 conditions",
+        TAGLINE: "Visitors & prospective skippers welcome! Join us lakeside.",
+        VENUE: "Sydney Maritime Modellers Club Lake, Penrith",
+        CLASSES: sClasses,
+        COORDINATOR: sCoord
+    };
+}
+
+// Toggles between interactive Placeholder Coordinate Mode and Live Review Mode
+function toggleTemplateReviewMode(forceState = null) {
+    isReviewModeActive = (forceState !== null) ? forceState : !isReviewModeActive;
+
+    const btn = document.getElementById("btnToggleTplReview");
+    const container = document.getElementById("tplCanvasContainer");
+    const simCard = document.getElementById("simulatedFacebookCard");
+
+    if (isReviewModeActive) {
+        btn.innerHTML = `<i data-lucide="edit-3" size="13"></i> Edit Placeholders`;
+        btn.style.background = "rgba(251, 191, 36, 0.15)";
+        btn.style.color = "#fbbf24";
+        btn.style.borderColor = "rgba(251, 191, 36, 0.4)";
+        container.classList.add("tpl-review-active");
+        if (simCard) simCard.style.display = "block";
+    } else {
+        btn.innerHTML = `<i data-lucide="eye" size="13"></i> Review with Sample Data`;
+        btn.style.background = "rgba(94, 234, 212, 0.1)";
+        btn.style.color = "var(--glow)";
+        btn.style.borderColor = "rgba(94, 234, 212, 0.4)";
+        container.classList.remove("tpl-review-active");
+        if (simCard) simCard.style.display = "none";
+    }
+
+    renderVisualCanvasPlaceholders();
+    if (window.lucide) lucide.createIcons();
+}
+
+// Renders either raw {{TOKENS}} or populated makeshift text on the canvas & Facebook card
+function renderVisualCanvasPlaceholders() {
+    const sSelect = document.getElementById("fTplSeries");
+    const selectedSeriesId = sSelect ? sSelect.value : "";
+    const mock = generateMakeshiftSeriesData(selectedSeriesId);
+
+    const titleEl    = document.querySelector("#ph-title .ph-text");
+    const scheduleEl = document.querySelector("#ph-schedule .ph-text");
+    const weatherEl  = document.querySelector("#ph-weather .ph-text");
+    const taglineEl  = document.querySelector("#ph-tagline .ph-text");
+
+    if (isReviewModeActive) {
+        // Render populated makeshift text
+        if (titleEl)    titleEl.textContent = mock.EVENT_NAME;
+        if (scheduleEl) scheduleEl.textContent = `📅 ${mock.RACE_DATE} • ⏰ Briefing: ${mock.START_TIME}`;
+        if (weatherEl)  weatherEl.textContent = `🌤️ ${mock.WEATHER_SNIPPET}`;
+        if (taglineEl)  taglineEl.textContent = `✨ ${mock.TAGLINE}`;
+
+        // Populate Simulated Facebook Caption Card
+        const captionTemplate = document.getElementById("fTplCaption") ? document.getElementById("fTplCaption").value : "";
+        const populatedCaption = captionTemplate
+            .replace(/\{\{SERIES_NAME\}\}/g, mock.SERIES_NAME)
+            .replace(/\{\{EVENT_NAME\}\}/g, mock.EVENT_NAME)
+            .replace(/\{\{RACE_DATE\}\}/g, mock.RACE_DATE)
+            .replace(/\{\{START_TIME\}\}/g, mock.START_TIME)
+            .replace(/\{\{WEATHER_SNIPPET\}\}/g, mock.WEATHER_SNIPPET)
+            .replace(/\{\{TAGLINE\}\}/g, mock.TAGLINE)
+            .replace(/\{\{VENUE\}\}/g, mock.VENUE)
+            .replace(/\{\{CLASSES\}\}/g, mock.CLASSES)
+            .replace(/\{\{COORDINATOR\}\}/g, mock.COORDINATOR);
+
+        const simBody = document.getElementById("simulatedCaptionBody");
+        if (simBody) simBody.textContent = populatedCaption;
+
+    } else {
+        // Restore placeholder tokens
+        if (titleEl)    titleEl.textContent = "{{SERIES_NAME}} — Round Notice";
+        if (scheduleEl) scheduleEl.textContent = "📅 {{RACE_DATE}} • ⏰ 13:00 hrs";
+        if (weatherEl)  weatherEl.textContent = "🌤️ {{WEATHER_SNIPPET}}";
+        if (taglineEl)  taglineEl.textContent = "✨ {{TAGLINE}}";
+    }
+}
+
+// Bind button listener
+document.getElementById("btnToggleTplReview").addEventListener("click", () => toggleTemplateReviewMode());
+
+// When Series changes in modal, re-run review if active
+document.getElementById("fTplSeries").addEventListener("change", () => {
+    if (isReviewModeActive) {
+        renderVisualCanvasPlaceholders();
+    }
+});
+
+// Update Simulated Caption live as the coordinator edits the template text
+document.getElementById("fTplCaption").addEventListener("input", () => {
+    if (isReviewModeActive) {
+        renderVisualCanvasPlaceholders();
     }
 });
 
