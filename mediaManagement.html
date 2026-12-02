@@ -352,9 +352,6 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <i class="nav-icon" data-lucide="search"></i>
                     <input class="search-input" id="searchTemplates" placeholder="Search templates, series, or class…">
                 </div>
-                <select class="glass-select" id="filterTplClass">
-                    <option value="">All Classes</option>
-                </select>
                 <select class="glass-select" id="filterTplSeries">
                     <option value="">All Series</option>
                 </select>
@@ -790,6 +787,19 @@ function buildFacebookUrl(postID) {
         return `https://www.facebook.com/permalink.php?story_fbid=${encodeURIComponent(postId)}&id=${encodeURIComponent(pageId)}`;
     }
     return `https://www.facebook.com/photo/?fbid=${encodeURIComponent(clean)}`;
+}
+
+// Shows modal status notification (e.g. "File uploaded successfully!")
+function showTplModalStatus(msg, type = "success") {
+    const el = document.getElementById("tplModalStatus");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `modal-status visible ${type}`;
+    if (type === "success") {
+        setTimeout(() => {
+            el.className = "modal-status";
+        }, 4000);
+    }
 }
 
 async function loadAll() {
@@ -1429,8 +1439,8 @@ document.getElementById("tplBgSelect").addEventListener("change", e => {
     updateDesignerCanvasBg(e.target.value);
 });
 
-// Upload New Background directly from Template Designer
-document.getElementById("tplUploadBtn").addEventListener("click", () => {
+// Upload image to Drive from Template Modal
+document.getElementById("btnUploadTplImg").addEventListener("click", () => {
     document.getElementById("tplFileInput").click();
 });
 
@@ -1438,38 +1448,45 @@ document.getElementById("tplFileInput").addEventListener("change", async (e) => 
     const file = e.target.files[0];
     if (!file) return;
 
-    const btn = document.getElementById("tplUploadBtn");
+    const btn = document.getElementById("btnUploadTplImg");
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span>`;
+    showTplModalStatus("Uploading picture to Google Drive...", "info");
 
     try {
         const reader = new FileReader();
         reader.onload = async () => {
-            const b64 = reader.result.split(",")[1];
-            const res = await gw({
-                action: "uploadNoticeBackground",
-                name: file.name,
-                mimeType: file.type,
-                data: b64
-            }, FILE_GATEWAY_URL);
+            try {
+                const b64 = reader.result.split(",")[1];
+                const res = await gw({
+                    action: "uploadNoticeBackground",
+                    name: file.name,
+                    mimeType: file.type,
+                    data: b64
+                }, FILE_GATEWAY_URL);
 
-            if (res.error) throw new Error(res.error);
+                if (res.error) throw new Error(res.error);
 
-            const bSelect = document.getElementById("tplBgSelect");
-            const opt = document.createElement("option");
-            opt.value = res.fileId;
-            opt.textContent = `${file.name} (Uploaded)`;
-            opt.selected = true;
-            bSelect.appendChild(opt);
+                // 1. Refresh dropdown from Drive and auto-select the newly uploaded file
+                await refreshBackgroundDropdown(res.fileId);
 
-            updateDesignerCanvasBg(res.fileId);
-            showTplStatus("Picture uploaded to Drive!", "success");
+                // 2. Immediately update the visual canvas background
+                updateCanvasBackground(res.fileId);
+
+                // 3. Display clear success message
+                showTplModalStatus("File uploaded successfully!", "success");
+            } catch(uploadErr) {
+                showTplModalStatus("Upload failed: " + uploadErr.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                e.target.value = "";
+            }
         };
         reader.readAsDataURL(file);
     } catch(err) {
-        alert("Upload failed: " + err.message);
-    } finally {
+        showTplModalStatus("Upload error: " + err.message, "error");
         btn.disabled = false;
         btn.innerHTML = origHtml;
         e.target.value = "";
@@ -1641,14 +1658,8 @@ async function loadTemplates() {
 }
 
 function renderTemplateFilters() {
-    const fClass = document.getElementById("filterTplClass");
     const fSeries = document.getElementById("filterTplSeries");
-
-    const prevClass = fClass.value;
     const prevSeries = fSeries.value;
-
-    fClass.innerHTML = `<option value="">All Classes</option>` + classNames.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    fClass.value = prevClass;
 
     const seriesNames = [...new Set(seriesMetadata.map(s => gv(s, "SeriesName", "ID")).filter(Boolean))].sort();
     fSeries.innerHTML = `<option value="">All Series</option>` + seriesNames.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
@@ -1657,17 +1668,14 @@ function renderTemplateFilters() {
 
 function renderTemplatesTable() {
     const q = document.getElementById("searchTemplates").value.trim().toLowerCase();
-    const classF = document.getElementById("filterTplClass").value.toLowerCase();
     const seriesF = document.getElementById("filterTplSeries").value.toLowerCase();
 
     let rows = [...seriesTemplates];
 
     if (q) rows = rows.filter(r => 
         gv(r, "SeriesName").toLowerCase().includes(q) || 
-        gv(r, "Class").toLowerCase().includes(q) ||
         gv(r, "CaptionTemplate").toLowerCase().includes(q)
     );
-    if (classF) rows = rows.filter(r => gv(r, "Class").toLowerCase().includes(classF));
     if (seriesF) rows = rows.filter(r => gv(r, "SeriesName").toLowerCase() === seriesF);
 
     const tbody = document.getElementById("templatesBody");
@@ -1689,7 +1697,6 @@ function renderTemplatesTable() {
         return `<tr>
             <td>${thumb}</td>
             <td><strong style="color:var(--foam); font-size:13px;">${escapeHtml(sName)}</strong></td>
-            <td><span class="badge badge-affiliate">${escapeHtml(cls)}</span></td>
             <td>
                 <span class="badge badge-full" style="font-size:9px;">Title</span>
                 <span class="badge badge-full" style="font-size:9px;">Schedule</span>
@@ -1728,31 +1735,13 @@ async function openTemplateModal(templateId = null) {
         return `<option value="${escapeHtml(sid)}" data-name="${escapeHtml(sname)}" data-classes="${escapeHtml(gv(s, "AllowedClasses"))}">${escapeHtml(sname)}</option>`;
     }).join("");
 
-    // Populate Class Select
-    const cSelect = document.getElementById("fTplClass");
-    cSelect.innerHTML = classNames.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-
-    // Populate Background Select from Drive
-    const bSelect = document.getElementById("fTplBgSelect");
-    bSelect.innerHTML = `<option value="">Default Club Artwork</option>`;
-    try {
-        const bgRes = await gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
-        (bgRes.files || []).forEach(f => {
-            const opt = document.createElement("option");
-            opt.value = f.id;
-            opt.textContent = f.name;
-            bSelect.appendChild(opt);
-        });
-    } catch(e) {
-        console.warn("Could not list background images:", e);
-    }
+    let currentBgId = "";
 
     if (isEdit) {
         const tpl = seriesTemplates.find(t => gv(t, "TemplateID") === templateId);
         if (tpl) {
             sSelect.value = gv(tpl, "SeriesID");
-            cSelect.value = gv(tpl, "Class");
-            bSelect.value = gv(tpl, "BackgroundImgID");
+            currentBgId = gv(tpl, "BackgroundImgID");
             document.getElementById("fTplCaption").value = gv(tpl, "CaptionTemplate");
             
             const rawJson = gv(tpl, "TemplateJson");
@@ -1765,11 +1754,11 @@ async function openTemplateModal(templateId = null) {
         }
     } else {
         document.getElementById("fTplCaption").value = 
-`⛵ {{SERIES_NAME}} — Race Notice
-📅 {{RACE_DATE}} • Briefing: 13:00 hrs
-🌤️ Weather: {{WEATHER_SNIPPET}}
-✨ {{TAGLINE}}
-Visitors & new skippers welcome!`;
+            `⛵ {{SERIES_NAME}} — Race Notice
+            📅 {{RACE_DATE}} • Briefing: 13:00 hrs
+            🌤️ Weather: {{WEATHER_SNIPPET}}
+            ✨ {{TAGLINE}}
+            Visitors & new skippers welcome!`;
 
         tplPlaceholdersState = {
             title:    { top: 8,  left: 10, align: "center", size: "18px" },
@@ -1779,7 +1768,10 @@ Visitors & new skippers welcome!`;
         };
     }
 
-    updateCanvasBackground(bSelect.value);
+    // Populate and deduplicate the background pictures
+    await refreshBackgroundDropdown(currentBgId);
+    updateCanvasBackground(currentBgId);
+
     applyPlaceholdersToVisualCanvas();
     setActiveCanvasBlock("title");
 
@@ -1790,6 +1782,46 @@ Visitors & new skippers welcome!`;
 function closeTemplateModal() {
     document.getElementById("tplEditorModal").classList.remove("open");
     editingTemplateId = null;
+}
+
+// Fetches images from Drive, deduplicates by ID, and selects the current or newly uploaded picture
+async function refreshBackgroundDropdown(targetFileId = "") {
+    const bSelect = document.getElementById("fTplBgSelect");
+    if (!bSelect) return;
+
+    const selectedId = targetFileId || bSelect.value;
+
+    try {
+        const bgRes = await gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
+        const files = (bgRes && bgRes.files) ? bgRes.files : [];
+
+        // Deduplicate files by ID so duplicates can never appear
+        const seen = new Set();
+        const uniqueFiles = [];
+        files.forEach(f => {
+            if (f && f.id && !seen.has(f.id)) {
+                seen.add(f.id);
+                uniqueFiles.push(f);
+            }
+        });
+
+        // Reset and rebuild options cleanly
+        bSelect.innerHTML = `<option value="">Default Club Artwork</option>`;
+        uniqueFiles.forEach(f => {
+            const opt = document.createElement("option");
+            opt.value = f.id;
+            opt.textContent = f.name;
+            if (f.id === selectedId) opt.selected = true;
+            bSelect.appendChild(opt);
+        });
+
+        // Set value if matching
+        if (selectedId && seen.has(selectedId)) {
+            bSelect.value = selectedId;
+        }
+    } catch(err) {
+        console.warn("Could not refresh background dropdown:", err);
+    }
 }
 
 // Visual Canvas Background
@@ -2063,7 +2095,6 @@ document.getElementById("tplModalClose").addEventListener("click", closeTemplate
 document.getElementById("tplModalCancel").addEventListener("click", closeTemplateModal);
 
 document.getElementById("searchTemplates").addEventListener("input", renderTemplatesTable);
-document.getElementById("filterTplClass").addEventListener("change", renderTemplatesTable);
 document.getElementById("filterTplSeries").addEventListener("change", renderTemplatesTable);
 document.getElementById("refreshTemplatesBtn").addEventListener("click", loadTemplates);
 
