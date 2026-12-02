@@ -306,7 +306,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
             <div class="media-toolbar">
                 <div class="search-wrap">
                     <i class="nav-icon" data-lucide="search"></i>
-                    <input class="search-input" id="searchQueue" placeholder='Search class, report, or status…'>
+                    <input class="search-input" id="searchQueue" placeholder='Search series, class, report, or status…'>
                 </div>
                 <select class="glass-select" id="filterType">
                     <option value="">All Post Types</option>
@@ -350,7 +350,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
             <div class="media-toolbar">
                 <div class="search-wrap">
                     <i class="nav-icon" data-lucide="search"></i>
-                    <input class="search-input" id="searchTemplates" placeholder="Search templates, series, or class…">
+                    <input class="search-input" id="searchTemplates" placeholder="Search templates or series">
                 </div>
                 <select class="glass-select" id="filterTplSeries">
                     <option value="">All Series</option>
@@ -363,7 +363,6 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                         <tr>
                             <th style="width:70px;">Picture</th>
                             <th>Series Name</th>
-                            <th>Class</th>
                             <th>Placeholders Configured</th>
                             <th>Caption Template</th>
                             <th>Last Updated</th>
@@ -527,10 +526,6 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 <div class="form-group">
                     <label>Target Series</label>
                     <select id="fTplSeries" class="glass-select" style="width:100%;"></select>
-                </div>
-                <div class="form-group">
-                    <label>Class Association</label>
-                    <select id="fTplClass" class="glass-select" style="width:100%;"></select>
                 </div>
                 <div class="form-group">
                     <label>Background Picture</label>
@@ -2097,15 +2092,6 @@ document.getElementById("tplModalCancel").addEventListener("click", closeTemplat
 document.getElementById("searchTemplates").addEventListener("input", renderTemplatesTable);
 document.getElementById("filterTplSeries").addEventListener("change", renderTemplatesTable);
 document.getElementById("refreshTemplatesBtn").addEventListener("click", loadTemplates);
-
-// Auto-fill Class when Series changes in Modal
-document.getElementById("fTplSeries").addEventListener("change", e => {
-    const opt = e.target.options[e.target.selectedIndex];
-    if (opt && opt.dataset.classes) {
-        const firstCls = opt.dataset.classes.split(",")[0].trim();
-        if (firstCls) document.getElementById("fTplClass").value = firstCls;
-    }
-});
 
 // Init visual canvas drag interaction on load
 setupCanvasInteractions();  
