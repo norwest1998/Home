@@ -1594,6 +1594,11 @@ let tplPlaceholdersState = {
     tagline:  { top: 80, left: 12, align: "center", size: "13px" }
 };
 
+var templateState = {
+    get placeholders() { return tplPlaceholdersState; },
+    set placeholders(val) { tplPlaceholdersState = val; }
+};
+
 // Explicitly bind to window so inline onclick="switchMediaTab('...')" always finds it
 window.switchMediaTab = function(tab) {
     const isQueue = tab === 'queue';
@@ -1940,15 +1945,22 @@ function setActiveCanvasBlock(blockKey) {
 
 document.getElementById("activeBlockSelect").addEventListener("change", e => setActiveCanvasBlock(e.target.value));
 
+// Alignment buttons
 document.querySelectorAll(".tpl-align-btn").forEach(btn => {
     btn.addEventListener("click", () => {
         document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
+        
         const align = btn.dataset.align;
         const targetBlock = currentTplBlock || activeBlockId || "title";
         const target = document.getElementById("ph-" + targetBlock);
+        
         if (target) target.style.textAlign = align;
-        if (tplPlaceholdersState[currentTplBlock]) tplPlaceholdersState[currentTplBlock].align = align;
+        
+        // Updates tplPlaceholdersState directly (no templateState reference)
+        if (tplPlaceholdersState && tplPlaceholdersState[targetBlock]) {
+            tplPlaceholdersState[targetBlock].align = align;
+        }
     });
 });
 
@@ -1980,17 +1992,18 @@ if (fontSelectEl) {
     });
 }
 
-
-
-document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
-    tplPlaceholdersState = {
-        title:    { top: 8,  left: 10, align: "center", size: "18px" },
-        schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
-        weather:  { top: 44, left: 56, align: "right",  size: "13px" },
-        tagline:  { top: 80, left: 12, align: "center", size: "13px" }
-    };
-    applyPlaceholdersToVisualCanvas();
-});
+const autoBtn = document.getElementById("btnAutoLayoutBlocks");
+if (autoBtn) {
+    autoBtn.addEventListener("click", () => {
+        tplPlaceholdersState = {
+            title:    { top: 8,  left: 10, align: "center", size: "18px" },
+            schedule: { top: 44, left: 8,  align: "left",   size: "13px" },
+            weather:  { top: 44, left: 56, align: "right",  size: "13px" },
+            tagline:  { top: 80, left: 12, align: "center", size: "13px" }
+        };
+        applyPlaceholdersToVisualCanvas();
+    });
+}
 
 function applyPlaceholdersToVisualCanvas() {
     Object.entries(tplPlaceholdersState).forEach(([k, cfg]) => {
@@ -2030,56 +2043,74 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span> Saving…`;
 
-    const sSelect = document.getElementById("fTplSeries");
-    const selectedOption = sSelect.options[sSelect.selectedIndex];
-    const seriesId = sSelect.value;
-    const seriesName = selectedOption ? selectedOption.dataset.name : seriesId;
-
-    const bgImageId = document.getElementById("fTplBgSelect").value;
-    const caption = document.getElementById("fTplCaption").value;
-
-    const u = JSON.parse(localStorage.getItem("SMMC_USER") || "{}");
-    const userStamp = u.name || u.email || "Coordinator";
-    const nowIso = new Date().toISOString();
-
-    const tplData = {
-        SeriesID: seriesId,
-        SeriesName: seriesName,
-        BackgroundImgID: bgImageId,
-        TemplateJson: JSON.stringify({ placeholders: tplPlaceholdersState }),
-        CaptionTemplate: caption,
-        UpdatedBy: userStamp,
-        UpdatedAt: nowIso
-    };
-
     try {
+        const sSelect = document.getElementById("fTplSeries");
+        if (!sSelect || !sSelect.value) {
+            throw new Error("Please select a target Series.");
+        }
+
+        const seriesId = sSelect.value;
+        const selectedOption = sSelect.selectedIndex >= 0 ? sSelect.options[sSelect.selectedIndex] : null;
+        const seriesName = selectedOption ? (selectedOption.dataset.name || selectedOption.textContent) : seriesId;
+
+        // Safe element queries (returns empty string if element is not in DOM)
+        const classEl = document.getElementById("fTplClass");
+        const className = classEl ? classEl.value : (selectedOption?.dataset?.classes?.split(",")[0]?.trim() || "");
+
+        const bgSelectEl = document.getElementById("fTplBgSelect") || document.getElementById("tplBgSelect");
+        const bgImageId = bgSelectEl ? bgSelectEl.value : "";
+
+        const captionEl = document.getElementById("fTplCaption");
+        const caption = captionEl ? captionEl.value : "";
+
+        const u = JSON.parse(localStorage.getItem("SMMC_USER") || "{}");
+        const userStamp = u.name || u.email || "Coordinator";
+        const nowIso = new Date().toISOString();
+
+        const tplData = {
+            SeriesID: seriesId,
+            SeriesName: seriesName,
+            Class: className,
+            BackgroundImgID: bgImageId,
+            TemplateJson: JSON.stringify({ placeholders: tplPlaceholdersState }),
+            CaptionTemplate: caption,
+            UpdatedBy: userStamp,
+            UpdatedAt: nowIso
+        };
+
         if (editingTemplateId) {
             await updateSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, editingTemplateId, tplData);
         } else {
+            // Client-safe unique ID generator
             const randomSuffix = (window.crypto && crypto.randomUUID) 
                 ? crypto.randomUUID().replace(/-/g, "").slice(0, 8) 
                 : Math.random().toString(36).substring(2, 10);
-
             tplData.TemplateID = "TPL-" + randomSuffix.toUpperCase();
+
             await appendSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, tplData);
         }
 
-        // Also update Series table directly for immediate cross-module sync
+        // Direct update to Series table for instant cross-module fallback
         await updateSheet(DOMAIN.racing, "Series", seriesId, {
             NoticeImageID: bgImageId,
             NoticeTemplateJson: tplData.TemplateJson
         }).catch(err => console.warn("Series direct update non-critical fallback:", err));
 
-        const statusEl = document.getElementById("tplModalStatus");
-        statusEl.className = "modal-status visible success";
-        statusEl.textContent = "Template saved successfully!";
-
+        showTplModalStatus("Template saved successfully!", "success");
         await loadTemplates();
         setTimeout(closeTemplateModal, 700);
+
     } catch(err) {
-        document.getElementById("tplErrorBox").textContent = "Save failed: " + err.message;
-        document.getElementById("tplErrorBox").style.display = "block";
+        console.error("Save template error:", err);
+        const errBox = document.getElementById("tplErrorBox");
+        if (errBox) {
+            errBox.textContent = "Save failed: " + err.message;
+            errBox.style.display = "block";
+        } else {
+            alert("Save failed: " + err.message);
+        }
     } finally {
+        // ALWAYS restore the save button
         btn.disabled = false;
         btn.innerHTML = orig;
     }
