@@ -1585,6 +1585,7 @@ seriesTemplates = [];
 let seriesMetadata = [];
 let editingTemplateId = null;
 let currentTplBlock = "title";
+let activeBlockId = "title";
 
 let tplPlaceholdersState = {
     title:    { top: 8,  left: 10, align: "center", size: "18px" },
@@ -1924,6 +1925,7 @@ function setupCanvasInteractions() {
 
 function setActiveCanvasBlock(blockKey) {
     currentTplBlock = blockKey;
+    
     document.querySelectorAll(".draggable-placeholder").forEach(el => {
         el.classList.toggle("active-block", el.dataset.key === blockKey);
     });
@@ -1943,7 +1945,8 @@ document.querySelectorAll(".tpl-align-btn").forEach(btn => {
         document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         const align = btn.dataset.align;
-        const target = document.getElementById("ph-" + currentTplBlock);
+        const targetBlock = currentTplBlock || activeBlockId || "title";
+        const target = document.getElementById("ph-" + targetBlock);
         if (target) target.style.textAlign = align;
         if (tplPlaceholdersState[currentTplBlock]) tplPlaceholdersState[currentTplBlock].align = align;
     });
@@ -1951,13 +1954,33 @@ document.querySelectorAll(".tpl-align-btn").forEach(btn => {
 
 document.getElementById("activeFontSizeSelect").addEventListener("change", e => {
     const size = e.target.value;
-    const target = document.getElementById("ph-" + currentTplBlock);
+    const targetBlock = currentTplBlock || activeBlockId || "title";
+    const target = document.getElementById("ph-" + targetBlock);
     if (target) {
         const span = target.querySelector(".ph-text");
         if (span) span.style.fontSize = size;
     }
     if (tplPlaceholdersState[currentTplBlock]) tplPlaceholdersState[currentTplBlock].size = size;
 });
+
+const fontSelectEl = document.getElementById("activeFontSizeSelect") || document.getElementById("tplFontSizeSelect");
+if (fontSelectEl) {
+    fontSelectEl.addEventListener("change", e => {
+        const size = e.target.value;
+        const targetBlock = currentTplBlock || activeBlockId || "title";
+        const target = document.getElementById("ph-" + targetBlock);
+        
+        if (target) {
+            const span = target.querySelector(".ph-text");
+            if (span) span.style.fontSize = size;
+        }
+        if (tplPlaceholdersState[targetBlock]) {
+            tplPlaceholdersState[targetBlock].size = size;
+        }
+    });
+}
+
+
 
 document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
     tplPlaceholdersState = {
@@ -2011,7 +2034,7 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
     const selectedOption = sSelect.options[sSelect.selectedIndex];
     const seriesId = sSelect.value;
     const seriesName = selectedOption ? selectedOption.dataset.name : seriesId;
-    const className = document.getElementById("fTplClass").value;
+
     const bgImageId = document.getElementById("fTplBgSelect").value;
     const caption = document.getElementById("fTplCaption").value;
 
@@ -2022,7 +2045,6 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
     const tplData = {
         SeriesID: seriesId,
         SeriesName: seriesName,
-        Class: className,
         BackgroundImgID: bgImageId,
         TemplateJson: JSON.stringify({ placeholders: tplPlaceholdersState }),
         CaptionTemplate: caption,
