@@ -1827,7 +1827,7 @@ async function refreshBackgroundDropdown(targetFileId = "") {
     const selectedId = targetFileId || bSelect.value;
 
     try {
-        const bgRes = await gw({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
+        const bgRes = await gwGet({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
         const files = (bgRes && bgRes.files) ? bgRes.files : [];
 
         // Deduplicate files by ID so duplicates can never appear
