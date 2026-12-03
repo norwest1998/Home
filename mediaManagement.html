@@ -265,6 +265,14 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     box-shadow: 0 0 10px rgba(94,234,212,0.3) !important;
 }
 
+.media-table th.sortable-th {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s ease;
+}
+.media-table th.sortable-th:hover {
+    color: var(--glow);
+}
 </style>
 </head>
 <body>
@@ -350,7 +358,9 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                         <tr>
                             <th>Status</th>
                             <th>Class / Regatta</th>
-                            <th>Race Date</th>
+                            <th id="thRaceDate" class="sortable-th" style="cursor:pointer; user-select:none;" title="Click to sort by date">
+                                Race Date <span id="sortDateArrow" style="font-size:10px; margin-left:4px; opacity:0.8;">▼</span>
+                            </th>
                             <th>Report / Caption Snippet</th>
                             <th>Post Link / ID</th>
                         </tr>
@@ -786,6 +796,7 @@ const QUEUE_SHEET  = "Queue";
 let posts = [];
 let editingPostKey = null;
 let classNames = [];
+let dateSortDir = "desc";
 
 function parseRobustDate(dStr) {
     if (!dStr) return new Date(NaN);
@@ -941,7 +952,20 @@ function renderTable() {
         return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` === monF;
     });
 
-    rows.sort((a,b) => parseRobustDate(gv(b,"Created","RaceDate")) - parseRobustDate(gv(a,"Created","RaceDate")));
+    const sortArrowEl = document.getElementById("sortDateArrow");
+    if (sortArrowEl) {
+        sortArrowEl.textContent = dateSortDir === "asc" ? "▲" : "▼";
+    }
+
+    // Sort by Race Date / Created Date
+    rows.sort((a, b) => {
+        const da = parseRobustDate(gv(a, "Created", "RaceDate"));
+        const db = parseRobustDate(gv(b, "Created", "RaceDate"));
+        if (isNaN(da) && isNaN(db)) return 0;
+        if (isNaN(da)) return 1;
+        if (isNaN(db)) return -1;
+        return dateSortDir === "asc" ? (da - db) : (db - da);
+    });
 
     const body = document.getElementById("queueBody");
     const empty = document.getElementById("queueEmpty");
@@ -1370,6 +1394,10 @@ document.getElementById("modalDeletePost").addEventListener("click", async () =>
 
 /* Event Listeners */
 document.getElementById("searchQueue").addEventListener("input", renderTable);
+document.getElementById("thRaceDate").addEventListener("click", () => {
+    dateSortDir = (dateSortDir === "desc") ? "asc" : "desc";
+    renderTable();
+});
 document.getElementById("filterType").addEventListener("change", renderTable);
 document.getElementById("filterStatus").addEventListener("change", renderTable);
 document.getElementById("filterClass").addEventListener("change", renderTable);
@@ -1388,6 +1416,7 @@ document.getElementById("closeTemplateDesignerBtn").addEventListener("click", ()
 document.getElementById("tplCancelBtn").addEventListener("click", () => {
     document.getElementById("templateDesignerModal").classList.remove("open");
 });
+
 
 async function loadTemplateDesignerData() {
     try {
