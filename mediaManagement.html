@@ -217,13 +217,35 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 #tplCanvasContainer {
     position: relative;
     width: 100%;
-    height: 430px;
+    height: 440px;
     background: #071b2c;
     border: 1px solid var(--glass-border);
     border-radius: 10px;
     overflow: hidden;
     user-select: none;
     box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+    cursor: default;
+}
+#tplCanvasContainer.pan-mode-active {
+    cursor: grab;
+}
+#tplCanvasContainer.pan-mode-active:active {
+    cursor: grabbing;
+}
+
+/* Canvas Media Background (Images & Videos) */
+#tplCanvasBg, .canvas-media-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 50%;
+    opacity: 0.85;
+    pointer-events: none;
+    z-index: 0;
+    transform-origin: center center;
+    transition: filter 0.2s ease;
 }
 
 .draggable-placeholder {
@@ -240,6 +262,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     min-height: 32px;
     display: flex;
     flex-direction: column;
+    z-index: 5;
 }
 
 .draggable-placeholder:hover {
@@ -289,7 +312,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     flex-direction: column;
     width: 100%;
     min-height: 0;
-    justify-content: center; /* Default middle */
+    justify-content: center;
 }
 
 .ph-text-content {
@@ -614,7 +637,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
     <!-- ===================== ADVANCED SERIES TEMPLATE & PLACEMENT MODAL ===================== -->
     <div class="modal-overlay" id="tplEditorModal">
-        <div class="modal" style="max-width: 1020px;">
+        <div class="modal" style="max-width: 1040px;">
             <div class="modal-header">
                 <div>
                     <h3 id="tplModalTitle" style="color:var(--foam); font-size:18px;">Series Notice Template &amp; Artwork Studio</h3>
@@ -634,15 +657,52 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <select id="fTplSeries" class="glass-select" style="width:100%;"></select>
                 </div>
                 <div class="form-group">
-                    <label>Background Picture</label>
+                    <label>Background Picture / Media</label>
                     <div style="display:flex; gap:6px;">
                         <select id="fTplBgSelect" class="glass-select" style="flex:1;"></select>
-                        <button type="button" class="btn btn-ghost" id="btnUploadTplImg" style="padding:4px 10px; font-size:11px;" title="Upload custom photo to Google Drive">
+                        <button type="button" class="btn btn-ghost" id="btnUploadTplImg" style="padding:4px 10px; font-size:11px;" title="Upload custom photo or video to Google Drive">
                             <i data-lucide="upload" size="13"></i>
                         </button>
-                        <input type="file" id="tplFileInput" accept="image/png, image/jpeg, image/webp" style="display:none;">
+                        <input type="file" id="tplFileInput" accept="image/png, image/jpeg, image/webp, video/mp4, video/quicktime" style="display:none;">
                     </div>
                 </div>
+            </div>
+
+            <!-- PHOTO FRAMING & POSITIONING BAR (MOVE WITHIN WINDOW) -->
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.32); border:1px solid var(--glass-border); padding:6px 12px; border-radius:10px;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <i data-lucide="move" size="13" style="color:var(--glow);"></i>
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--glow);">Photo Framing:</span>
+                </div>
+
+                <!-- Pan X (Horizontal alignment / Centered to left/right) -->
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:10px; font-family:var(--font-data); color:var(--foam-dim);" title="0% = Left, 50% = Center, 100% = Right">Pan X:</span>
+                    <input type="range" id="bgPanXRange" min="0" max="100" value="50" style="width:75px; cursor:pointer;" title="Move image horizontally within frame">
+                    <span id="bgPanXLabel" style="font-size:10.5px; font-family:var(--font-data); color:var(--foam); min-width:28px;">50%</span>
+                </div>
+
+                <!-- Pan Y (Vertical alignment / Top to bottom) -->
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:10px; font-family:var(--font-data); color:var(--foam-dim);" title="0% = Top, 50% = Center, 100% = Bottom">Pan Y:</span>
+                    <input type="range" id="bgPanYRange" min="0" max="100" value="50" style="width:75px; cursor:pointer;" title="Move image vertically within frame">
+                    <span id="bgPanYLabel" style="font-size:10.5px; font-family:var(--font-data); color:var(--foam); min-width:28px;">50%</span>
+                </div>
+
+                <!-- Zoom / Scale (Optional zoom to gain extra panning room) -->
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:10px; font-family:var(--font-data); color:var(--foam-dim);">Zoom:</span>
+                    <input type="range" id="bgZoomRange" min="100" max="220" value="100" style="width:75px; cursor:pointer;" title="Zoom image to allow panning (100% - 220%)">
+                    <span id="bgZoomLabel" style="font-size:10.5px; font-family:var(--font-data); color:var(--foam); min-width:32px;">100%</span>
+                </div>
+
+                <button type="button" class="btn btn-ghost" id="btnTogglePanBgMode" style="padding:2px 8px; font-size:10.5px; gap:4px;" title="Click to enable direct drag-to-pan mode on canvas">
+                    <i data-lucide="hand" size="12"></i> Drag to Pan
+                </button>
+
+                <button type="button" class="btn btn-ghost" id="btnResetBgFraming" style="padding:2px 8px; font-size:10.5px; margin-left:auto; color:var(--foam-dim);" title="Reset photo framing to center">
+                    <i data-lucide="rotate-ccw" size="11"></i> Reset Center
+                </button>
             </div>
 
             <!-- Block Selector & Block Management Bar -->
@@ -796,11 +856,11 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
             <div class="form-row full">
                 <div class="form-group">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                        <label>Visual Placement Canvas (Drag block to move • Drag corner/bottom handles to resize • Click to edit)</label>
+                        <label>Visual Placement Canvas (Drag blocks to move • Drag background to pan • Resize via handles)</label>
                         <span style="font-size:10px; color:var(--glow); font-family:var(--font-data);" id="canvasCoordsIndicator">X: 10% | Y: 8% | W: 80% | H: Auto</span>
                     </div>
                     <div id="tplCanvasContainer">
-                        <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" style="width:100%; height:100%; object-fit:cover; opacity:0.85; pointer-events:none;">
+                        <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" alt="Notice Canvas Background">
                     </div>
                 </div>
             </div>
@@ -878,6 +938,14 @@ let editingTemplateId = null;
 // Active Block Selection & Review Mode
 let activeBlockId = "title";
 let isReviewModeActive = false;
+let isPanBgModeActive = false;
+
+// Background Pan & Framing State (0-100%, 50% is center)
+let tplBgSettings = {
+    posX: 50,
+    posY: 50,
+    zoom: 100
+};
 
 // Default Template Blocks State with Height & Vertical Alignment
 const DEFAULT_BLOCKS = {
@@ -920,7 +988,9 @@ let tplPlaceholdersState = JSON.parse(JSON.stringify(DEFAULT_BLOCKS));
 // Global fallback bridge
 var templateState = {
     get placeholders() { return tplPlaceholdersState; },
-    set placeholders(val) { tplPlaceholdersState = val; }
+    set placeholders(val) { tplPlaceholdersState = val; },
+    get bgSettings() { return tplBgSettings; },
+    set bgSettings(val) { tplBgSettings = val; }
 };
 
 /* --- Helpers --- */
@@ -1148,7 +1218,7 @@ function renderTable() {
 /* --- Queue Post Modal --- */
 let showOverlayBlocks = true;
 
-function updateNoticeGraphicPreview(fileId) {
+function updateNoticeGraphicPreview(fileId, bgSettings = null) {
     const previewBox = document.getElementById("pngPreviewContainer");
     const regatta = document.getElementById("fRegatta").value || "{{SERIES_NAME}}";
     const raceDate = document.getElementById("fRaceDate").value || "{{RACE_DATE}}";
@@ -1159,9 +1229,13 @@ function updateNoticeGraphicPreview(fileId) {
         ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w800`
         : "/Home/images/classes/smmc-logo.png";
 
+    const pX = bgSettings ? (bgSettings.posX ?? 50) : 50;
+    const pY = bgSettings ? (bgSettings.posY ?? 50) : 50;
+    const pZoom = bgSettings ? ((bgSettings.zoom ?? 100) / 100) : 1;
+
     previewBox.innerHTML = `
         <div style="position:relative; display:inline-block; max-width:100%; border-radius:8px; overflow:hidden;">
-            <img src="${imgUrl}" style="max-width:100%; max-height:260px; display:block; object-fit:cover; border-radius:8px;" onerror="this.src='/Home/images/classes/smmc-logo.png';">
+            <img src="${imgUrl}" style="max-width:100%; max-height:260px; display:block; object-fit:cover; object-position:${pX}% ${pY}%; transform:${pZoom > 1 ? `scale(${pZoom})` : 'none'}; border-radius:8px;" onerror="this.src='/Home/images/classes/smmc-logo.png';">
             ${showOverlayBlocks ? `
                 <div style="position:absolute; top:8%; left:10%; right:10%; text-align:center; text-shadow:0 2px 4px rgba(0,0,0,0.9); font-weight:700; color:#fff; font-size:16px;">
                     ${escapeHtml(regatta)}
@@ -1398,7 +1472,7 @@ function showModalStatus(msg, type) {
 }
 
 /* =========================================================================
-   SERIES NOTICE TEMPLATES MODULE (ADVANCED STUDIO & RESIZING BLOCKS)
+   SERIES NOTICE TEMPLATES MODULE (ADVANCED STUDIO & BACKGROUND FRAMING)
    ========================================================================= */
 
 function showTplModalStatus(msg, type = "success") {
@@ -1631,6 +1705,86 @@ function setActiveCanvasBlock(blockKey) {
     syncActiveBlockControls();
 }
 
+/* --- Photo Framing & Background Pan Mechanics --- */
+function applyBgFraming() {
+    const bg = document.getElementById("tplCanvasBg") || document.querySelector(".canvas-media-bg");
+    if (!bg) return;
+
+    const posX = Math.max(0, Math.min(100, Number(tplBgSettings.posX) || 50));
+    const posY = Math.max(0, Math.min(100, Number(tplBgSettings.posY) || 50));
+    const zoom = Math.max(100, Math.min(250, Number(tplBgSettings.zoom) || 100));
+
+    bg.style.objectPosition = `${posX}% ${posY}%`;
+    const scale = zoom / 100;
+    bg.style.transform = scale > 1 ? `scale(${scale})` : "none";
+
+    // Update Sliders and UI readouts
+    const xRange = document.getElementById("bgPanXRange");
+    const xLabel = document.getElementById("bgPanXLabel");
+    if (xRange) xRange.value = posX;
+    if (xLabel) xLabel.textContent = posX + "%";
+
+    const yRange = document.getElementById("bgPanYRange");
+    const yLabel = document.getElementById("bgPanYLabel");
+    if (yRange) yRange.value = posY;
+    if (yLabel) yLabel.textContent = posY + "%";
+
+    const zRange = document.getElementById("bgZoomRange");
+    const zLabel = document.getElementById("bgZoomLabel");
+    if (zRange) zRange.value = zoom;
+    if (zLabel) zLabel.textContent = zoom + "%";
+}
+
+function setupBackgroundCanvasPanning() {
+    const container = document.getElementById("tplCanvasContainer");
+    if (!container) return;
+
+    let isPanningBg = false;
+    let startX = 0, startY = 0;
+    let startPosX = 50, startPosY = 50;
+
+    container.addEventListener("mousedown", (e) => {
+        // Only trigger background pan if clicking canvas directly or if Pan Mode is activated
+        if (e.target.closest(".draggable-placeholder")) return;
+
+        isPanningBg = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startPosX = Number(tplBgSettings.posX) || 50;
+        startPosY = Number(tplBgSettings.posY) || 50;
+
+        container.style.cursor = "grabbing";
+
+        function onPanMove(moveEvt) {
+            if (!isPanningBg) return;
+            const dx = moveEvt.clientX - startX;
+            const dy = moveEvt.clientY - startY;
+            const rect = container.getBoundingClientRect();
+
+            // Dragging right pulls left image area into view (lowers posX)
+            // Sensitivity calibrated so full-width drag smoothly covers the hidden range
+            const factor = 1.35;
+            const deltaPctX = (dx / rect.width) * 100 * factor;
+            const deltaPctY = (dy / rect.height) * 100 * factor;
+
+            tplBgSettings.posX = Math.round(Math.max(0, Math.min(100, startPosX - deltaPctX)));
+            tplBgSettings.posY = Math.round(Math.max(0, Math.min(100, startPosY - deltaPctY)));
+
+            applyBgFraming();
+        }
+
+        function onPanUp() {
+            isPanningBg = false;
+            container.style.cursor = isPanBgModeActive ? "grab" : "default";
+            window.removeEventListener("mousemove", onPanMove);
+            window.removeEventListener("mouseup", onPanUp);
+        }
+
+        window.addEventListener("mousemove", onPanMove);
+        window.addEventListener("mouseup", onPanUp);
+    });
+}
+
 /* --- Makeshift Data Generator & Review Mode --- */
 function generateMakeshiftSeriesData(seriesId) {
     const s = seriesMetadata.find(x => gv(x, "ID") === seriesId) || {};
@@ -1680,7 +1834,7 @@ function renderVisualCanvasPlaceholders() {
     const container = document.getElementById("tplCanvasContainer");
     if (!container) return;
 
-    // Remove old placeholders but keep canvas background image
+    // Remove old placeholders but keep canvas background element
     container.querySelectorAll(".draggable-placeholder").forEach(el => el.remove());
 
     const sSelect = document.getElementById("fTplSeries");
@@ -1746,18 +1900,15 @@ function renderVisualCanvasPlaceholders() {
 
         textWrap.appendChild(textSpan);
 
-        // Resize handles:
-        // 1. SE = Corner (resizes Width & Height together)
+        // Resize handles
         const resizeHandleSE = document.createElement("div");
         resizeHandleSE.className = "resize-handle-se";
         resizeHandleSE.title = "Drag corner to resize width & height";
 
-        // 2. E = Right Edge (resizes Width only)
         const resizeHandleE = document.createElement("div");
         resizeHandleE.className = "resize-handle-e";
         resizeHandleE.title = "Drag edge to resize width";
 
-        // 3. S = Bottom Edge (resizes Height only)
         const resizeHandleS = document.createElement("div");
         resizeHandleS.className = "resize-handle-s";
         resizeHandleS.title = "Drag edge to resize height";
@@ -1784,6 +1935,7 @@ function renderVisualCanvasPlaceholders() {
             if (isReviewModeActive) return;
             if (e.target.classList.contains("resize-handle-se") || e.target.classList.contains("resize-handle-e") || e.target.classList.contains("resize-handle-s")) return;
 
+            e.stopPropagation();
             setActiveCanvasBlock(key);
 
             let isDragging = true;
@@ -1844,13 +1996,11 @@ function renderVisualCanvasPlaceholders() {
                 const dy = moveEvt.clientY - startY;
                 const cRect = container.getBoundingClientRect();
 
-                // Width calculation
                 const newW = Math.max(50, Math.min(cRect.width - el.offsetLeft, origWidth + dx));
                 const pctW = Math.round((newW / cRect.width) * 100);
                 el.style.width = pctW + "%";
                 b.width = pctW;
 
-                // Height calculation
                 const newH = Math.max(28, Math.min(cRect.height - el.offsetTop, origHeight + dy));
                 const pctH = Math.round((newH / cRect.height) * 100);
                 el.style.height = pctH + "%";
@@ -2000,11 +2150,35 @@ function toggleTemplateReviewMode(forceState = null) {
 }
 
 /* --- Template Modal CRUD Handlers --- */
-function updateCanvasBackground(fileId) {
-    const img = document.getElementById("tplCanvasBg");
-    img.src = fileId 
-        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1000`
+function updateCanvasBackground(fileId, mimeType = "") {
+    const container = document.getElementById("tplCanvasContainer");
+    if (!container) return;
+
+    const oldMedia = container.querySelector(".canvas-media-bg") || document.getElementById("tplCanvasBg");
+    if (oldMedia) oldMedia.remove();
+
+    const isVideo = (mimeType && mimeType.includes("video")) || (fileId && (fileId.endsWith(".mp4") || fileId.endsWith(".mov")));
+    const srcUrl = fileId 
+        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`
         : "/Home/images/classes/smmc-logo.png";
+
+    let mediaEl;
+    if (isVideo) {
+        mediaEl = document.createElement("video");
+        mediaEl.src = srcUrl;
+        mediaEl.autoplay = true;
+        mediaEl.loop = true;
+        mediaEl.muted = true;
+        mediaEl.playsInline = true;
+    } else {
+        mediaEl = document.createElement("img");
+        mediaEl.src = fileId ? `${srcUrl}=w1000` : srcUrl;
+        mediaEl.id = "tplCanvasBg";
+    }
+
+    mediaEl.className = "canvas-media-bg";
+    container.insertBefore(mediaEl, container.firstChild);
+    applyBgFraming();
 }
 
 async function openTemplateModal(templateId = null) {
@@ -2017,6 +2191,12 @@ async function openTemplateModal(templateId = null) {
     document.getElementById("tplModalStatus").className = "modal-status";
 
     toggleTemplateReviewMode(false);
+
+    // Reset or load framing settings
+    tplBgSettings = { posX: 50, posY: 50, zoom: 100 };
+    isPanBgModeActive = false;
+    document.getElementById("btnTogglePanBgMode").classList.remove("active");
+    document.getElementById("tplCanvasContainer").classList.remove("pan-mode-active");
 
     // Populate Series Select
     const sSelect = document.getElementById("fTplSeries");
@@ -2041,6 +2221,9 @@ async function openTemplateModal(templateId = null) {
                     const parsed = JSON.parse(rawJson);
                     if (parsed.placeholders) {
                         tplPlaceholdersState = JSON.parse(JSON.stringify(parsed.placeholders));
+                    }
+                    if (parsed.bgSettings) {
+                        tplBgSettings = Object.assign({ posX: 50, posY: 50, zoom: 100 }, parsed.bgSettings);
                     }
                 } catch(e) {}
             }
@@ -2068,6 +2251,7 @@ Visitors & guest skippers welcome!`;
 
     await refreshBackgroundDropdown(currentBgId);
     updateCanvasBackground(currentBgId);
+    applyBgFraming();
 
     activeBlockId = Object.keys(tplPlaceholdersState)[0] || "title";
     updateBlockSelectorDropdown();
@@ -2083,7 +2267,7 @@ function closeTemplateModal() {
     editingTemplateId = null;
 }
 
-// Upload Background
+// Upload Background Picture / Video
 document.getElementById("btnUploadTplImg").addEventListener("click", () => document.getElementById("tplFileInput").click());
 document.getElementById("tplFileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -2093,7 +2277,7 @@ document.getElementById("tplFileInput").addEventListener("change", async (e) => 
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span>`;
-    showTplModalStatus("Uploading picture to Google Drive...", "info");
+    showTplModalStatus("Uploading media to Google Drive...", "info");
 
     try {
         const reader = new FileReader();
@@ -2110,7 +2294,7 @@ document.getElementById("tplFileInput").addEventListener("change", async (e) => 
                 if (res.error) throw new Error(res.error);
 
                 await refreshBackgroundDropdown(res.fileId);
-                updateCanvasBackground(res.fileId);
+                updateCanvasBackground(res.fileId, file.type);
                 showTplModalStatus("File uploaded successfully!", "success");
             } catch(uploadErr) {
                 showTplModalStatus("Upload failed: " + uploadErr.message, "error");
@@ -2160,7 +2344,10 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
             SeriesName: seriesName,
             Class: className,
             BackgroundImgID: bgImageId,
-            TemplateJson: JSON.stringify({ placeholders: tplPlaceholdersState }),
+            TemplateJson: JSON.stringify({
+                placeholders: tplPlaceholdersState,
+                bgSettings: tplBgSettings
+            }),
             CaptionTemplate: caption,
             UpdatedBy: userStamp,
             UpdatedAt: nowIso
@@ -2291,6 +2478,33 @@ document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
 /* =========================================================================
    TOOLBAR, ALIGNMENT & SIZING EVENT LISTENERS
    ========================================================================= */
+
+// Background Pan & Zoom Event Listeners
+document.getElementById("bgPanXRange").addEventListener("input", e => {
+    tplBgSettings.posX = Number(e.target.value);
+    applyBgFraming();
+});
+
+document.getElementById("bgPanYRange").addEventListener("input", e => {
+    tplBgSettings.posY = Number(e.target.value);
+    applyBgFraming();
+});
+
+document.getElementById("bgZoomRange").addEventListener("input", e => {
+    tplBgSettings.zoom = Number(e.target.value);
+    applyBgFraming();
+});
+
+document.getElementById("btnResetBgFraming").addEventListener("click", () => {
+    tplBgSettings = { posX: 50, posY: 50, zoom: 100 };
+    applyBgFraming();
+});
+
+document.getElementById("btnTogglePanBgMode").addEventListener("click", function() {
+    isPanBgModeActive = !isPanBgModeActive;
+    this.classList.toggle("active", isPanBgModeActive);
+    document.getElementById("tplCanvasContainer").classList.toggle("pan-mode-active", isPanBgModeActive);
+});
 
 // Block text area line-by-line input
 document.getElementById("activeBlockTextArea").addEventListener("input", e => {
@@ -2501,6 +2715,9 @@ document.getElementById("tplModalCancel").addEventListener("click", closeTemplat
 document.getElementById("searchTemplates").addEventListener("input", renderTemplatesTable);
 document.getElementById("filterTplSeries").addEventListener("change", renderTemplatesTable);
 document.getElementById("refreshTemplatesBtn").addEventListener("click", loadTemplates);
+
+// Setup direct canvas background panning
+setupBackgroundCanvasPanning();
 
 /* --- Init --- */
 Promise.all([
