@@ -9,7 +9,7 @@
 <!-- Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@400;600;700;800&family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800;900&family=Oswald:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
 
 <script src="https://unpkg.com/lucide@latest"></script>
 <link rel="stylesheet" href="theme.css">
@@ -57,8 +57,8 @@
     background: rgba(255,255,255,0.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23a0b8c8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
     border: 1px solid var(--glass-border); border-radius: 8px; color: var(--foam);
     font-family: var(--font-body, 'Inter', sans-serif); font-size: 12px;
-    padding: 5px 30px 5px 12px; cursor: pointer; transition: border-color 0.2s, background 0.2s;
-    min-width: 140px;
+    padding: 5px 28px 5px 12px; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    min-width: 130px;
 }
 .glass-select:hover  { background-color: rgba(255,255,255,0.12); border-color: var(--foam-dim); }
 .glass-select:focus  { outline: none; border-color: var(--foam); }
@@ -115,20 +115,20 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 /* Modals */
 .modal-overlay {
     display: none; position: fixed; inset: 0;
-    background: rgba(0,0,0,0.68); z-index: 1000;
+    background: rgba(0,0,0,0.72); z-index: 1000;
     align-items: center; justify-content: center; padding: 20px;
 }
 .modal-overlay.open { display: flex; }
 .modal {
     background: var(--ocean-mid); border: 1px solid var(--glass-border);
     border-radius: 16px; width: 100%; max-width: 720px;
-    max-height: 92vh; overflow-y: auto; padding: 26px;
-    display: flex; flex-direction: column; gap: 18px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    max-height: 94vh; overflow-y: auto; padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
 }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .modal-header h3 { font-size: 18px; color: var(--foam); margin-bottom: 2px; }
-.modal-close { background: none; border: none; color: var(--foam-dim); cursor: pointer; font-size: 20px; }
+.modal-close { background: none; border: none; color: var(--foam-dim); cursor: pointer; font-size: 20px; line-height: 1; }
 .modal-close:hover { color: var(--foam); }
 
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -145,7 +145,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     font-size: 13px; padding: 8px 12px; width: 100%; box-sizing: border-box;
 }
 .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--glow); }
-.form-group textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.form-group textarea { min-height: 100px; resize: vertical; line-height: 1.45; }
 
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px; align-items: center; }
 .modal-status { font-size: 12px; display: none; }
@@ -164,23 +164,27 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     font-size: 10px;
     font-family: var(--font-data);
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 2px 7px;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background 0.15s, border-color 0.15s;
+    user-select: none;
 }
-.chip-token:hover { background: rgba(94, 234, 212, 0.2); }
+.chip-token:hover { background: rgba(94, 234, 212, 0.22); border-color: var(--glow); }
 
 .typo-btn {
     background: var(--glass-fill);
     border: 1px solid var(--glass-border);
     color: var(--foam-dim);
     border-radius: 6px;
-    padding: 3px 8px;
+    padding: 4px 8px;
     font-size: 11px;
     cursor: pointer;
     font-family: var(--font-body);
     transition: background 0.15s, color 0.15s, border-color 0.15s;
-    line-height: 1.4;
+    line-height: 1.3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 .typo-btn:hover { color: var(--foam); background: var(--glass-fill-hi); }
 .typo-btn.active {
@@ -198,35 +202,63 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     padding: 2px 6px;
 }
 .color-picker-input {
-    width: 22px;
-    height: 20px;
+    width: 20px;
+    height: 18px;
     padding: 0;
     border: none;
     background: transparent;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: 3px;
 }
 
 /* =========================================================
-   TRANSPARENT TEXT PLACEHOLDERS (NO BLOCK BACKGROUND)
+   CANVAS & ADVANCED EDITABLE TEXT PLACEHOLDER BLOCKS
    ========================================================= */
+#tplCanvasContainer {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    background: #071b2c;
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    overflow: hidden;
+    user-select: none;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+}
+
 .draggable-placeholder {
     position: absolute;
-    background: transparent !important;
-    backdrop-filter: none !important;
-    box-shadow: none !important;
-    border: 1px dashed rgba(94, 234, 212, 0.4);
+    box-sizing: border-box;
+    border: 1px dashed rgba(94, 234, 212, 0.35);
     border-radius: 4px;
     padding: 4px 6px;
     color: var(--foam);
     cursor: move;
-    max-width: 90%;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: none;
+    min-width: 60px;
 }
+
+.draggable-placeholder:hover {
+    border-color: rgba(94, 234, 212, 0.7);
+}
+
 .draggable-placeholder.active-block {
-    border: 1px solid #fbbf24;
+    border: 1.5px solid #fbbf24 !important;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
+    z-index: 10;
 }
-.draggable-placeholder .drag-handle {
+
+.draggable-placeholder .drag-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+    pointer-events: none;
+}
+
+.draggable-placeholder .drag-handle-tag {
     font-family: var(--font-data);
     font-size: 8px;
     letter-spacing: 0.06em;
@@ -234,30 +266,80 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    margin-bottom: 3px;
-    background: rgba(7, 27, 44, 0.7);
+    background: rgba(7, 27, 44, 0.85);
     padding: 1px 5px;
     border-radius: 3px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    text-transform: uppercase;
 }
-.draggable-placeholder.active-block .drag-handle {
+
+.draggable-placeholder.active-block .drag-handle-tag {
     color: #fbbf24;
-    border-color: rgba(251, 191, 36, 0.4);
+    border-color: rgba(251, 191, 36, 0.45);
 }
-.ph-text {
+
+.ph-text-content {
     display: block;
     line-height: 1.25;
     word-break: break-word;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.6);
+    white-space: pre-line;
+    outline: none;
+    cursor: text;
 }
 
-/* In Review Mode */
+/* Resize Handles */
+.resize-handle-se {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    right: -1px;
+    bottom: -1px;
+    background: #fbbf24;
+    border: 1px solid #071b2c;
+    border-radius: 2px;
+    cursor: se-resize;
+    display: none;
+    z-index: 20;
+}
+
+.resize-handle-e {
+    position: absolute;
+    width: 6px;
+    height: 18px;
+    right: -4px;
+    top: calc(50% - 9px);
+    background: #fbbf24;
+    border: 1px solid #071b2c;
+    border-radius: 2px;
+    cursor: ew-resize;
+    display: none;
+    z-index: 20;
+}
+
+.draggable-placeholder.active-block .resize-handle-se,
+.draggable-placeholder.active-block .resize-handle-e {
+    display: block;
+}
+
+/* Background pill styles */
+.ph-bg-none { background: transparent !important; }
+.ph-bg-frosted { background: rgba(7, 27, 44, 0.6) !important; backdrop-filter: blur(4px) !important; border-radius: 6px; padding: 6px 8px !important; }
+.ph-bg-dark { background: rgba(0, 0, 0, 0.72) !important; border-radius: 6px; padding: 6px 8px !important; }
+.ph-bg-accent { background: rgba(94, 234, 212, 0.15) !important; border: 1px solid rgba(94, 234, 212, 0.4) !important; border-radius: 6px; padding: 6px 8px !important; }
+
+/* Review Mode */
 .tpl-review-active .draggable-placeholder {
     border: none !important;
-    background: transparent !important;
+    box-shadow: none !important;
+    cursor: default !important;
 }
-.tpl-review-active .draggable-placeholder .drag-handle {
+.tpl-review-active .draggable-placeholder .drag-header-bar,
+.tpl-review-active .resize-handle-se,
+.tpl-review-active .resize-handle-e {
     display: none !important;
+}
+.tpl-review-active .ph-text-content {
+    cursor: default !important;
 }
 </style>
 </head>
@@ -359,7 +441,6 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <i class="nav-icon" data-lucide="search"></i>
                     <input class="search-input" id="searchTemplates" placeholder="Search templates or series…">
                 </div>
-                <!-- Class filter removed as requested -->
                 <select class="glass-select" id="filterTplSeries">
                     <option value="">All Series</option>
                 </select>
@@ -500,19 +581,22 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         </div>
     </div>
 
-    <!-- ===================== SERIES TEMPLATE & PLACEHOLDER MODAL ===================== -->
+    <!-- ===================== ADVANCED SERIES TEMPLATE & PLACEMENT MODAL ===================== -->
     <div class="modal-overlay" id="tplEditorModal">
-        <div class="modal" style="max-width: 930px;">
+        <div class="modal" style="max-width: 980px;">
             <div class="modal-header">
                 <div>
-                    <h3 id="tplModalTitle" style="color:var(--foam); font-size:18px;">Series Notice Template</h3>
-                    <p style="font-size:11.5px; color:var(--foam-dim); margin-top:2px;">Customize typography and drag placeholders directly over the artwork without background boxes.</p>
+                    <h3 id="tplModalTitle" style="color:var(--foam); font-size:18px;">Series Notice Template &amp; Artwork Studio</h3>
+                    <p style="font-size:11.5px; color:var(--foam-dim); margin-top:2px;">
+                        Interactive block sizing, drag-to-position, and line-by-line custom typography directly on artwork.
+                    </p>
                 </div>
                 <button class="modal-close" id="tplModalClose">✕</button>
             </div>
 
             <div class="err-box" id="tplErrorBox"></div>
 
+            <!-- Series & Background Selection -->
             <div class="form-row">
                 <div class="form-group">
                     <label>Target Series</label>
@@ -522,7 +606,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <label>Background Picture</label>
                     <div style="display:flex; gap:6px;">
                         <select id="fTplBgSelect" class="glass-select" style="flex:1;"></select>
-                        <button type="button" class="btn btn-ghost" id="btnUploadTplImg" style="padding:4px 10px; font-size:11px;">
+                        <button type="button" class="btn btn-ghost" id="btnUploadTplImg" style="padding:4px 10px; font-size:11px;" title="Upload custom photo to Google Drive">
                             <i data-lucide="upload" size="13"></i>
                         </button>
                         <input type="file" id="tplFileInput" accept="image/png, image/jpeg, image/webp" style="display:none;">
@@ -530,24 +614,61 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 </div>
             </div>
 
-            <!-- ===================== TYPOGRAPHY & PLACEMENT TOOLBAR ===================== -->
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); padding:8px 12px; border-radius:10px;">
-                <!-- Block Selector -->
+            <!-- Block Selector & Block Management Bar -->
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.35); border:1px solid var(--glass-border); padding:8px 12px; border-radius:10px;">
                 <div style="display:flex; align-items:center; gap:6px;">
-                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Block:</span>
-                    <select id="activeBlockSelect" class="glass-select" style="min-width:130px; padding:3px 20px 3px 8px; font-size:11.5px;">
-                        <option value="title">Title ({{SERIES_NAME}})</option>
-                        <option value="schedule">Schedule ({{RACE_DATE}})</option>
-                        <option value="weather">Weather ({{WEATHER_SNIPPET}})</option>
-                        <option value="tagline">Tagline ({{TAGLINE}})</option>
-                    </select>
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--glow);">Active Block:</span>
+                    <select id="activeBlockSelect" class="glass-select" style="min-width:140px; padding:3px 22px 3px 8px; font-size:11.5px;"></select>
                 </div>
 
+                <div style="display:flex; gap:4px;">
+                    <button type="button" class="btn btn-ghost" id="btnAddBlock" style="padding:3px 8px; font-size:11px; color:var(--glow); border-color:rgba(94,234,212,0.3);">
+                        <i data-lucide="plus" size="12"></i> Add Block
+                    </button>
+                    <button type="button" class="btn btn-ghost" id="btnDuplicateBlock" style="padding:3px 8px; font-size:11px;" title="Duplicate active block">
+                        <i data-lucide="copy" size="12"></i> Clone
+                    </button>
+                    <button type="button" class="btn btn-ghost" id="btnDeleteBlock" style="padding:3px 8px; font-size:11px; color:#ff6b6b;" title="Delete active block">
+                        <i data-lucide="trash-2" size="12"></i> Remove
+                    </button>
+                </div>
+
+                <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn btn-ghost" id="btnAutoLayoutBlocks" style="padding:3px 8px; font-size:11px; color:var(--foam-dim);">
+                        <i data-lucide="wand-2" size="12"></i> Reset Positions
+                    </button>
+                    <button type="button" class="btn btn-ghost" id="btnToggleTplReview" style="padding:4px 12px; font-size:11.5px; color:var(--glow); border-color:rgba(94,234,212,0.4); background:rgba(94,234,212,0.1);">
+                        <i data-lucide="eye" size="13"></i> Review with Sample Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Line-by-Line Content Editor with Token Inserters -->
+            <div style="background:rgba(0,0,0,0.22); border:1px solid var(--glass-border); padding:10px 12px; border-radius:10px; display:flex; flex-direction:column; gap:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">
+                        Block Content (Edit text &amp; multi-line formatting):
+                    </span>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{SERIES_NAME}}')">+ {{SERIES_NAME}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{EVENT_NAME}}')">+ {{EVENT_NAME}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{RACE_DATE}}')">+ {{RACE_DATE}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{START_TIME}}')">+ {{START_TIME}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{WEATHER_SNIPPET}}')">+ {{WEATHER_SNIPPET}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{TAGLINE}}')">+ {{TAGLINE}}</button>
+                        <button type="button" class="chip-token" onclick="insertTokenIntoBlock('{{VENUE}}')">+ {{VENUE}}</button>
+                    </div>
+                </div>
+                <textarea id="activeBlockTextArea" placeholder="Enter line-by-line block text or placeholders..." style="min-height:55px; font-size:12.5px; padding:6px 10px;"></textarea>
+            </div>
+
+            <!-- Full Typography & Sizing Toolbar -->
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); padding:8px 12px; border-radius:10px;">
                 <!-- Font Family -->
-                <div style="display:flex; align-items:center; gap:6px;">
+                <div style="display:flex; align-items:center; gap:5px;">
                     <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Font:</span>
                     <select id="activeFontFamilySelect" class="glass-select" style="min-width:125px; padding:3px 20px 3px 8px; font-size:11.5px;">
-                        <option value="Inter" selected>Inter (Clean Sans)</option>
+                        <option value="Inter">Inter (Clean)</option>
                         <option value="Montserrat">Montserrat (Modern)</option>
                         <option value="Oswald">Oswald (Condensed)</option>
                         <option value="Bebas Neue">Bebas Neue (Poster)</option>
@@ -561,9 +682,9 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 </div>
 
                 <!-- Font Size -->
-                <div style="display:flex; align-items:center; gap:6px;">
+                <div style="display:flex; align-items:center; gap:5px;">
                     <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Size:</span>
-                    <select id="activeFontSizeSelect" class="glass-select" style="min-width:70px; padding:3px 18px 3px 8px; font-size:11.5px;">
+                    <select id="activeFontSizeSelect" class="glass-select" style="min-width:65px; padding:3px 18px 3px 8px; font-size:11.5px;">
                         <option value="11px">11px</option>
                         <option value="12px">12px</option>
                         <option value="13px">13px</option>
@@ -573,74 +694,64 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                         <option value="20px">20px</option>
                         <option value="22px">22px</option>
                         <option value="26px">26px</option>
-                        <option value="32px">32px</option>
-                        <option value="38px">38px</option>
-                        <option value="44px">44px</option>
+                        <option value="30px">30px</option>
+                        <option value="36px">36px</option>
+                        <option value="42px">42px</option>
+                        <option value="48px">48px</option>
                     </select>
                 </div>
 
                 <!-- Color -->
-                <div class="color-picker-wrap" title="Font Colour">
+                <div class="color-picker-wrap" title="Text Color">
                     <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Color:</span>
                     <input type="color" id="activeColorPicker" class="color-picker-input" value="#ffffff">
                 </div>
 
-                <!-- Styles: B, I, U, Shadow -->
+                <!-- Styles: B, I, U, Caps, Shadow -->
                 <div style="display:flex; gap:3px;">
                     <button type="button" class="typo-btn" id="btnToggleBold" title="Bold"><strong>B</strong></button>
                     <button type="button" class="typo-btn" id="btnToggleItalic" title="Italic"><em>I</em></button>
                     <button type="button" class="typo-btn" id="btnToggleUnderline" title="Underline"><u>U</u></button>
+                    <button type="button" class="typo-btn" id="btnToggleUppercase" title="Uppercase / Capitalize">AA</button>
                     <button type="button" class="typo-btn active" id="btnToggleShadow" title="Drop Shadow for photo readability">Shadow</button>
                 </div>
 
-                <!-- Alignments -->
+                <!-- Alignment -->
                 <div style="display:flex; gap:2px;">
                     <button type="button" class="typo-btn tpl-align-btn" data-align="left" title="Align Left">L</button>
                     <button type="button" class="typo-btn tpl-align-btn active" data-align="center" title="Align Center">C</button>
                     <button type="button" class="typo-btn tpl-align-btn" data-align="right" title="Align Right">R</button>
                 </div>
 
-                <!-- Auto-Place & Review -->
-                <div style="margin-left:auto; display:flex; gap:6px;">
-                    <button type="button" class="btn btn-ghost" id="btnAutoLayoutBlocks" style="padding:4px 10px; font-size:11px; color:var(--foam-dim);">
-                        <i data-lucide="wand-2" size="12"></i> Auto-Place
-                    </button>
-                    <button type="button" class="btn btn-ghost" id="btnToggleTplReview" style="padding:4px 12px; font-size:11.5px; color:var(--glow); border-color:rgba(94,234,212,0.4); background:rgba(94,234,212,0.1);">
-                        <i data-lucide="eye" size="13"></i> Review with Sample Data
-                    </button>
+                <!-- Background Scrim / Pill -->
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Backdrop:</span>
+                    <select id="activeBgStyleSelect" class="glass-select" style="min-width:105px; padding:3px 20px 3px 8px; font-size:11.5px;">
+                        <option value="none">Transparent</option>
+                        <option value="frosted">Frosted Scrim</option>
+                        <option value="dark">Dark Tint</option>
+                        <option value="accent">Teal Badge</option>
+                    </select>
+                </div>
+
+                <!-- Sizing / Width Slider -->
+                <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Width:</span>
+                    <input type="range" id="activeWidthRange" min="15" max="100" value="80" style="width:85px; cursor:pointer;" title="Adjust block width %">
+                    <span id="activeWidthLabel" style="font-size:11px; font-family:var(--font-data); color:var(--foam-dim); min-width:28px;">80%</span>
                 </div>
             </div>
 
-            <!-- Visual Canvas Stage (Transparent Floating Text) -->
+            <!-- Visual Canvas Stage (Movable, Resizable & Editable Blocks) -->
             <div class="form-row full">
                 <div class="form-group">
-                    <label>Visual Placement Canvas (Drag floating text elements to position)</label>
-                    <div id="tplCanvasContainer" style="position:relative; width:100%; height:360px; background:#071b2c; border:1px solid var(--glass-border); border-radius:10px; overflow:hidden; user-select:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+                        <label>Visual Placement Canvas (Drag block to move • Drag corner handles to resize width • Click to edit)</label>
+                        <span style="font-size:10px; color:var(--glow); font-family:var(--font-data);" id="canvasCoordsIndicator">X: 10% | Y: 8% | W: 80%</span>
+                    </div>
+                    <div id="tplCanvasContainer">
                         <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" style="width:100%; height:100%; object-fit:cover; opacity:0.85; pointer-events:none;">
-
-                        <!-- Block 1: Title -->
-                        <div class="draggable-placeholder active-block" id="ph-title" data-key="title" style="top:8%; left:10%;">
-                            <div class="drag-handle"><i data-lucide="grip-vertical" size="11"></i> [AI_BLOCK: TITLE]</div>
-                            <span class="ph-text">{{SERIES_NAME}} — Round Notice</span>
-                        </div>
-
-                        <!-- Block 2: Schedule -->
-                        <div class="draggable-placeholder" id="ph-schedule" data-key="schedule" style="top:44%; left:8%;">
-                            <div class="drag-handle"><i data-lucide="grip-vertical" size="11"></i> [AI_BLOCK: SCHEDULE]</div>
-                            <span class="ph-text">📅 {{RACE_DATE}} • ⏰ 13:00 hrs</span>
-                        </div>
-
-                        <!-- Block 3: Weather -->
-                        <div class="draggable-placeholder" id="ph-weather" data-key="weather" style="top:44%; left:56%;">
-                            <div class="drag-handle"><i data-lucide="grip-vertical" size="11"></i> [AI_BLOCK: WEATHER]</div>
-                            <span class="ph-text">🌤️ {{WEATHER_SNIPPET}}</span>
-                        </div>
-
-                        <!-- Block 4: Tagline -->
-                        <div class="draggable-placeholder" id="ph-tagline" data-key="tagline" style="top:80%; left:12%;">
-                            <div class="drag-handle"><i data-lucide="grip-vertical" size="11"></i> [AI_BLOCK: TAGLINE]</div>
-                            <span class="ph-text">✨ {{TAGLINE}}</span>
-                        </div>
+                        <!-- Draggable / Resizable Placeholder Blocks are rendered dynamically -->
                     </div>
                 </div>
             </div>
@@ -654,7 +765,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                             <i data-lucide="sparkles" size="12"></i> Insert Default Blocks
                         </button>
                     </div>
-                    <textarea id="fTplCaption" placeholder="Default caption structure with {{PLACEHOLDERS}}..." style="min-height:90px;"></textarea>
+                    <textarea id="fTplCaption" placeholder="Default caption structure with {{PLACEHOLDERS}}..." style="min-height:85px;"></textarea>
 
                     <!-- Live Simulated Facebook Post Card (Review Mode) -->
                     <div id="simulatedFacebookCard" style="display:none; margin-top:10px; background:rgba(15, 37, 53, 0.7); border:1px solid rgba(94,234,212,0.25); border-radius:10px; padding:12px;">
@@ -715,33 +826,47 @@ let seriesTemplates = [];
 let seriesMetadata = [];
 let editingTemplateId = null;
 
-let currentTplBlock = "title";
+// Active Block Selection & Review Mode
 let activeBlockId = "title";
 let isReviewModeActive = false;
 
-// Per-Block Typography & Position State
-let tplPlaceholdersState = {
-    title: { 
-        top: 8, left: 10, align: "center", 
-        fontFamily: "Montserrat", size: "26px", color: "#ffffff", 
-        bold: true, italic: false, underline: false, shadow: true 
+// Default Template Blocks State with Complete Styling & Content
+const DEFAULT_BLOCKS = {
+    title: {
+        label: "Title Block",
+        text: "{{SERIES_NAME}} — Round Notice",
+        top: 8, left: 10, width: 80, align: "center",
+        fontFamily: "Montserrat", size: "26px", color: "#ffffff",
+        bold: true, italic: false, underline: false, uppercase: false,
+        shadow: true, bgStyle: "none"
     },
-    schedule: { 
-        top: 44, left: 8, align: "left", 
-        fontFamily: "Inter", size: "14px", color: "#eaf6f6", 
-        bold: false, italic: false, underline: false, shadow: true 
+    schedule: {
+        label: "Schedule",
+        text: "📅 {{RACE_DATE}}\n⏰ Briefing: {{START_TIME}}",
+        top: 42, left: 8, width: 42, align: "left",
+        fontFamily: "Inter", size: "14px", color: "#eaf6f6",
+        bold: false, italic: false, underline: false, uppercase: false,
+        shadow: true, bgStyle: "none"
     },
-    weather: { 
-        top: 44, left: 56, align: "right", 
-        fontFamily: "Inter", size: "14px", color: "#5eead4", 
-        bold: false, italic: false, underline: false, shadow: true 
+    weather: {
+        label: "Weather",
+        text: "🌤️ {{WEATHER_SNIPPET}}",
+        top: 42, left: 54, width: 40, align: "right",
+        fontFamily: "Inter", size: "14px", color: "#5eead4",
+        bold: false, italic: false, underline: false, uppercase: false,
+        shadow: true, bgStyle: "none"
     },
-    tagline: { 
-        top: 80, left: 12, align: "center", 
-        fontFamily: "Montserrat", size: "16px", color: "#fbbf24", 
-        bold: true, italic: true, underline: false, shadow: true 
+    tagline: {
+        label: "Tagline",
+        text: "✨ {{TAGLINE}}",
+        top: 80, left: 10, width: 80, align: "center",
+        fontFamily: "Montserrat", size: "16px", color: "#fbbf24",
+        bold: true, italic: true, underline: false, uppercase: false,
+        shadow: true, bgStyle: "none"
     }
 };
+
+let tplPlaceholdersState = JSON.parse(JSON.stringify(DEFAULT_BLOCKS));
 
 // Global fallback bridge
 var templateState = {
@@ -914,11 +1039,9 @@ function renderTable() {
         return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` === monF;
     });
 
-    // Update Sort Arrow
     const sortArrowEl = document.getElementById("sortDateArrow");
     if (sortArrowEl) sortArrowEl.textContent = dateSortDir === "asc" ? "▲" : "▼";
 
-    // Dynamic Sort (Newest vs Oldest)
     rows.sort((a, b) => {
         const da = parseRobustDate(gv(a, "Created", "RaceDate"));
         const db = parseRobustDate(gv(b, "Created", "RaceDate"));
@@ -1075,7 +1198,6 @@ async function openModal(keyOrIdx) {
 
         previewBox.innerHTML = `<span class="spinner"></span> <span style="font-size:12px;color:var(--foam-dim);">Generating live preview...</span>`;
         
-        // Call dedicated Facebook Gateway endpoint
         gw({ action: "previewFacebookImage", spreadsheetId: ssId, sheetId: shId }, typeof FB_GATEWAY_URL !== "undefined" ? FB_GATEWAY_URL : GATEWAY_URL)
             .then(res => {
                 if (res && res.imageBase64) {
@@ -1108,6 +1230,22 @@ function insertToken(token) {
     textarea.value = text.substring(0, start) + token + text.substring(end);
     textarea.focus();
     textarea.selectionStart = textarea.selectionEnd = start + token.length;
+}
+
+function insertTokenIntoBlock(token) {
+    const textarea = document.getElementById("activeBlockTextArea");
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    textarea.value = text.substring(0, start) + token + text.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + token.length;
+
+    if (tplPlaceholdersState[activeBlockId]) {
+        tplPlaceholdersState[activeBlockId].text = textarea.value;
+        renderVisualCanvasPlaceholders();
+    }
 }
 
 document.getElementById("btnInsertAIBlocks").addEventListener("click", () => {
@@ -1203,7 +1341,7 @@ function showModalStatus(msg, type) {
 }
 
 /* =========================================================================
-   SERIES NOTICE TEMPLATES MODULE (FULL CRUD & TYPOGRAPHY)
+   SERIES NOTICE TEMPLATES MODULE (ADVANCED STUDIO & RESIZING BLOCKS)
    ========================================================================= */
 
 function showTplModalStatus(msg, type = "success") {
@@ -1225,7 +1363,6 @@ async function refreshBackgroundDropdown(targetFileId = "") {
         const bgRes = await gwGet({ action: "listBackgroundImages" }, FILE_GATEWAY_URL);
         const files = (bgRes && bgRes.files) ? bgRes.files : [];
 
-        // Deduplicate
         const seen = new Set();
         const unique = [];
         files.forEach(f => {
@@ -1303,6 +1440,13 @@ function renderTemplatesTable() {
         const by = gv(r, "UpdatedBy") || "System";
         const caption = gv(r, "CaptionTemplate");
 
+        // Parse block count
+        let count = 4;
+        try {
+            const p = JSON.parse(gv(r, "TemplateJson"));
+            if (p && p.placeholders) count = Object.keys(p.placeholders).length;
+        } catch(e) {}
+
         const thumb = bgId 
             ? `<img src="https://lh3.googleusercontent.com/d/${encodeURIComponent(bgId)}=w100" class="tpl-thumb" onerror="this.src='/Home/images/classes/smmc-logo.png'">`
             : `<img src="/Home/images/classes/smmc-logo.png" class="tpl-thumb">`;
@@ -1311,10 +1455,7 @@ function renderTemplatesTable() {
             <td>${thumb}</td>
             <td><strong style="color:var(--foam); font-size:13px;">${escapeHtml(sName)}</strong></td>
             <td>
-                <span class="badge badge-full" style="font-size:9px;">Title</span>
-                <span class="badge badge-full" style="font-size:9px;">Schedule</span>
-                <span class="badge badge-full" style="font-size:9px;">Weather</span>
-                <span class="badge badge-full" style="font-size:9px;">Tagline</span>
+                <span class="badge badge-full" style="font-size:9px;">${count} Blocks Configured</span>
             </td>
             <td><div class="report-preview">${escapeHtml(caption) || '<i style="opacity:0.5">Default copy</i>'}</div></td>
             <td><span style="font-size:11px; color:var(--foam-dim);">${updated}<br><small>${escapeHtml(by)}</small></span></td>
@@ -1330,57 +1471,49 @@ function renderTemplatesTable() {
     if (window.lucide) lucide.createIcons();
 }
 
-/* --- Typography Controls & Canvas Handlers --- */
-function applyTypographyToBlock(blockKey) {
-    const el = document.getElementById("ph-" + blockKey);
-    if (!el) return;
-    const cfg = tplPlaceholdersState[blockKey];
-    if (!cfg) return;
+/* --- Block Selector & State Synchronizer --- */
+function updateBlockSelectorDropdown() {
+    const sel = document.getElementById("activeBlockSelect");
+    if (!sel) return;
+    const currentVal = sel.value || activeBlockId;
+    sel.innerHTML = Object.keys(tplPlaceholdersState).map(k => {
+        const b = tplPlaceholdersState[k];
+        const lbl = b.label || k.toUpperCase();
+        return `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`;
+    }).join("");
 
-    el.style.top = cfg.top + "%";
-    el.style.left = cfg.left + "%";
-    el.style.textAlign = cfg.align || "left";
-
-    const span = el.querySelector(".ph-text");
-    if (span) {
-        span.style.fontFamily = cfg.fontFamily || "Inter";
-        span.style.fontSize = cfg.size || "14px";
-        span.style.color = cfg.color || "#ffffff";
-        span.style.fontWeight = cfg.bold ? "700" : "400";
-        span.style.fontStyle = cfg.italic ? "italic" : "normal";
-        span.style.textDecoration = cfg.underline ? "underline" : "none";
-        span.style.textShadow = (cfg.shadow !== false) 
-            ? "0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.6)" 
-            : "none";
+    if (tplPlaceholdersState[currentVal]) {
+        sel.value = currentVal;
+    } else {
+        const first = Object.keys(tplPlaceholdersState)[0];
+        if (first) {
+            sel.value = first;
+            activeBlockId = first;
+        }
     }
 }
 
-function applyPlaceholdersToVisualCanvas() {
-    Object.keys(tplPlaceholdersState).forEach(applyTypographyToBlock);
-}
+function syncActiveBlockControls() {
+    const cfg = tplPlaceholdersState[activeBlockId];
+    if (!cfg) return;
 
-function setActiveCanvasBlock(blockKey) {
-    currentTplBlock = blockKey;
-    activeBlockId = blockKey;
+    // Line Textarea
+    const txtArea = document.getElementById("activeBlockTextArea");
+    if (txtArea) txtArea.value = cfg.text || "";
 
-    document.querySelectorAll(".draggable-placeholder").forEach(el => {
-        el.classList.toggle("active-block", el.dataset.key === blockKey);
-    });
-
-    const activeSel = document.getElementById("activeBlockSelect");
-    if (activeSel) activeSel.value = blockKey;
-
-    const cfg = tplPlaceholdersState[blockKey] || {};
-
+    // Font Family
     const fontFamSel = document.getElementById("activeFontFamilySelect");
     if (fontFamSel) fontFamSel.value = cfg.fontFamily || "Inter";
 
+    // Font Size
     const fontSizeSel = document.getElementById("activeFontSizeSelect");
     if (fontSizeSel) fontSizeSel.value = cfg.size || "14px";
 
+    // Color
     const colorPicker = document.getElementById("activeColorPicker");
     if (colorPicker) colorPicker.value = cfg.color || "#ffffff";
 
+    // Styles
     const boldBtn = document.getElementById("btnToggleBold");
     if (boldBtn) boldBtn.classList.toggle("active", Boolean(cfg.bold));
 
@@ -1390,62 +1523,45 @@ function setActiveCanvasBlock(blockKey) {
     const underBtn = document.getElementById("btnToggleUnderline");
     if (underBtn) underBtn.classList.toggle("active", Boolean(cfg.underline));
 
+    const capsBtn = document.getElementById("btnToggleUppercase");
+    if (capsBtn) capsBtn.classList.toggle("active", Boolean(cfg.uppercase));
+
     const shadowBtn = document.getElementById("btnToggleShadow");
     if (shadowBtn) shadowBtn.classList.toggle("active", cfg.shadow !== false);
 
+    // Alignment
     document.querySelectorAll(".tpl-align-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.align === (cfg.align || "center"));
     });
+
+    // Backdrop Pill
+    const bgSel = document.getElementById("activeBgStyleSelect");
+    if (bgSel) bgSel.value = cfg.bgStyle || "none";
+
+    // Width
+    const wRange = document.getElementById("activeWidthRange");
+    const wLabel = document.getElementById("activeWidthLabel");
+    const wVal = Number(cfg.width) || 80;
+    if (wRange) wRange.value = wVal;
+    if (wLabel) wLabel.textContent = wVal + "%";
+
+    // Update Coordinate readout
+    const coordEl = document.getElementById("canvasCoordsIndicator");
+    if (coordEl) coordEl.textContent = `X: ${cfg.left}% | Y: ${cfg.top}% | W: ${cfg.width || 80}%`;
 }
 
-function setupCanvasInteractions() {
-    const container = document.getElementById("tplCanvasContainer");
-    if (!container) return;
-    const draggables = container.querySelectorAll(".draggable-placeholder");
+function setActiveCanvasBlock(blockKey) {
+    if (!tplPlaceholdersState[blockKey]) return;
+    activeBlockId = blockKey;
 
-    draggables.forEach(el => {
-        let isDragging = false;
-        let startX, startY, origLeft, origTop;
+    const sel = document.getElementById("activeBlockSelect");
+    if (sel) sel.value = blockKey;
 
-        el.addEventListener("mousedown", e => {
-            if (isReviewModeActive) return; // Disable drag during review
-            isDragging = true;
-            setActiveCanvasBlock(el.dataset.key);
-            startX = e.clientX;
-            startY = e.clientY;
-            origLeft = el.offsetLeft;
-            origTop = el.offsetTop;
-            document.body.style.cursor = "move";
-        });
-
-        window.addEventListener("mousemove", e => {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-
-            const cRect = container.getBoundingClientRect();
-            let newX = Math.max(0, Math.min(cRect.width - el.offsetWidth, origLeft + dx));
-            let newY = Math.max(0, Math.min(cRect.height - el.offsetHeight, origTop + dy));
-
-            const pctLeft = Math.round((newX / cRect.width) * 100);
-            const pctTop  = Math.round((newY / cRect.height) * 100);
-
-            el.style.left = pctLeft + "%";
-            el.style.top  = pctTop + "%";
-
-            if (tplPlaceholdersState[el.dataset.key]) {
-                tplPlaceholdersState[el.dataset.key].left = pctLeft;
-                tplPlaceholdersState[el.dataset.key].top = pctTop;
-            }
-        });
-
-        window.addEventListener("mouseup", () => {
-            if (isDragging) {
-                isDragging = false;
-                document.body.style.cursor = "default";
-            }
-        });
+    document.querySelectorAll(".draggable-placeholder").forEach(el => {
+        el.classList.toggle("active-block", el.dataset.key === blockKey);
     });
+
+    syncActiveBlockControls();
 }
 
 /* --- Makeshift Data Generator & Review Mode --- */
@@ -1470,7 +1586,7 @@ function generateMakeshiftSeriesData(seriesId) {
         EVENT_NAME: `${sName} — Round 4`,
         RACE_DATE: dateFormatted,
         START_TIME: parsedTime,
-        WEATHER_SNIPPET: "Wind ESE 9–14 kts, Temp 24°C • Rig #1 conditions",
+        WEATHER_SNIPPET: "Wind ESE 9–14 kts, Temp 24°C • Rig #1",
         TAGLINE: "Visitors & prospective skippers welcome! Join us lakeside.",
         VENUE: "Sydney Maritime Modellers Club Lake, Penrith",
         CLASSES: sClasses,
@@ -1478,6 +1594,204 @@ function generateMakeshiftSeriesData(seriesId) {
     };
 }
 
+function replaceTokens(text, mock) {
+    if (!text) return "";
+    return text
+        .replace(/\{\{SERIES_NAME\}\}/g, mock.SERIES_NAME)
+        .replace(/\{\{EVENT_NAME\}\}/g, mock.EVENT_NAME)
+        .replace(/\{\{RACE_DATE\}\}/g, mock.RACE_DATE)
+        .replace(/\{\{START_TIME\}\}/g, mock.START_TIME)
+        .replace(/\{\{WEATHER_SNIPPET\}\}/g, mock.WEATHER_SNIPPET)
+        .replace(/\{\{TAGLINE\}\}/g, mock.TAGLINE)
+        .replace(/\{\{VENUE\}\}/g, mock.VENUE)
+        .replace(/\{\{CLASSES\}\}/g, mock.CLASSES)
+        .replace(/\{\{COORDINATOR\}\}/g, mock.COORDINATOR);
+}
+
+/* --- Render Canvas Placeholders with Interactive Drag & Resize --- */
+function renderVisualCanvasPlaceholders() {
+    const container = document.getElementById("tplCanvasContainer");
+    if (!container) return;
+
+    const bgImg = document.getElementById("tplCanvasBg");
+    // Remove old placeholders but keep canvas background image
+    container.querySelectorAll(".draggable-placeholder").forEach(el => el.remove());
+
+    const sSelect = document.getElementById("fTplSeries");
+    const selectedSeriesId = sSelect ? sSelect.value : "";
+    const mock = generateMakeshiftSeriesData(selectedSeriesId);
+
+    Object.keys(tplPlaceholdersState).forEach(key => {
+        const b = tplPlaceholdersState[key];
+        const isActive = (key === activeBlockId);
+
+        const el = document.createElement("div");
+        el.className = `draggable-placeholder ${isActive ? "active-block" : ""} ph-bg-${b.bgStyle || 'none'}`;
+        el.id = `ph-${key}`;
+        el.dataset.key = key;
+
+        // Position & Sizing
+        el.style.top = (b.top !== undefined ? b.top : 10) + "%";
+        el.style.left = (b.left !== undefined ? b.left : 10) + "%";
+        el.style.width = (b.width !== undefined ? b.width : 80) + "%";
+        el.style.textAlign = b.align || "center";
+
+        // Display text (Raw template or resolved in review mode)
+        const rawContent = b.text !== undefined ? b.text : `{{${key.toUpperCase()}}}`;
+        const displayContent = isReviewModeActive ? replaceTokens(rawContent, mock) : rawContent;
+
+        // Drag bar and tag
+        const dragBar = document.createElement("div");
+        dragBar.className = "drag-header-bar";
+        dragBar.innerHTML = `<span class="drag-handle-tag"><i data-lucide="grip-vertical" size="10"></i> ${escapeHtml(b.label || key)}</span>`;
+
+        // Text span (supports line breaks and typography)
+        const textSpan = document.createElement("span");
+        textSpan.className = "ph-text-content";
+        textSpan.textContent = displayContent;
+        textSpan.contentEditable = !isReviewModeActive;
+
+        // Typography styles
+        textSpan.style.fontFamily = b.fontFamily || "Inter";
+        textSpan.style.fontSize = b.size || "14px";
+        textSpan.style.color = b.color || "#ffffff";
+        textSpan.style.fontWeight = b.bold ? "700" : "400";
+        textSpan.style.fontStyle = b.italic ? "italic" : "normal";
+        textSpan.style.textDecoration = b.underline ? "underline" : "none";
+        textSpan.style.textTransform = b.uppercase ? "uppercase" : "none";
+        textSpan.style.textShadow = (b.shadow !== false) 
+            ? "0 2px 4px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.7)" 
+            : "none";
+
+        // Resize handles (Right edge & Bottom-right corner)
+        const resizeHandleSE = document.createElement("div");
+        resizeHandleSE.className = "resize-handle-se";
+        resizeHandleSE.title = "Drag to resize block width";
+
+        const resizeHandleE = document.createElement("div");
+        resizeHandleE.className = "resize-handle-e";
+        resizeHandleE.title = "Drag to resize block width";
+
+        el.appendChild(dragBar);
+        el.appendChild(textSpan);
+        el.appendChild(resizeHandleSE);
+        el.appendChild(resizeHandleE);
+        container.appendChild(el);
+
+        // Inline live text editing sync
+        textSpan.addEventListener("input", () => {
+            if (isReviewModeActive) return;
+            b.text = textSpan.innerText;
+            const txtArea = document.getElementById("activeBlockTextArea");
+            if (txtArea && activeBlockId === key) {
+                txtArea.value = b.text;
+            }
+        });
+
+        // Mouse Down for Dragging & Activating
+        el.addEventListener("mousedown", (e) => {
+            if (isReviewModeActive) return;
+            if (e.target.classList.contains("resize-handle-se") || e.target.classList.contains("resize-handle-e")) return;
+
+            setActiveCanvasBlock(key);
+
+            let isDragging = true;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origLeft = el.offsetLeft;
+            const origTop = el.offsetTop;
+            document.body.style.cursor = "move";
+
+            function onMouseMove(moveEvt) {
+                if (!isDragging) return;
+                const dx = moveEvt.clientX - startX;
+                const dy = moveEvt.clientY - startY;
+
+                const cRect = container.getBoundingClientRect();
+                const newX = Math.max(0, Math.min(cRect.width - el.offsetWidth, origLeft + dx));
+                const newY = Math.max(0, Math.min(cRect.height - el.offsetHeight, origTop + dy));
+
+                const pctLeft = Math.round((newX / cRect.width) * 100);
+                const pctTop  = Math.round((newY / cRect.height) * 100);
+
+                el.style.left = pctLeft + "%";
+                el.style.top  = pctTop + "%";
+
+                b.left = pctLeft;
+                b.top = pctTop;
+
+                const coordEl = document.getElementById("canvasCoordsIndicator");
+                if (coordEl) coordEl.textContent = `X: ${pctLeft}% | Y: ${pctTop}% | W: ${b.width || 80}%`;
+            }
+
+            function onMouseUp() {
+                isDragging = false;
+                document.body.style.cursor = "default";
+                window.removeEventListener("mousemove", onMouseMove);
+                window.removeEventListener("mouseup", onMouseUp);
+            }
+
+            window.addEventListener("mousemove", onMouseMove);
+            window.addEventListener("mouseup", onMouseUp);
+        });
+
+        // Interactive Resize Event Handlers
+        [resizeHandleSE, resizeHandleE].forEach(handle => {
+            handle.addEventListener("mousedown", (e) => {
+                e.stopPropagation();
+                if (isReviewModeActive) return;
+
+                setActiveCanvasBlock(key);
+
+                let isResizing = true;
+                const startX = e.clientX;
+                const origWidth = el.offsetWidth;
+                document.body.style.cursor = "ew-resize";
+
+                function onResizeMove(moveEvt) {
+                    if (!isResizing) return;
+                    const dx = moveEvt.clientX - startX;
+                    const cRect = container.getBoundingClientRect();
+                    const newW = Math.max(50, Math.min(cRect.width - el.offsetLeft, origWidth + dx));
+                    const pctW = Math.round((newW / cRect.width) * 100);
+
+                    el.style.width = pctW + "%";
+                    b.width = pctW;
+
+                    const wRange = document.getElementById("activeWidthRange");
+                    const wLabel = document.getElementById("activeWidthLabel");
+                    if (wRange) wRange.value = pctW;
+                    if (wLabel) wLabel.textContent = pctW + "%";
+
+                    const coordEl = document.getElementById("canvasCoordsIndicator");
+                    if (coordEl) coordEl.textContent = `X: ${b.left}% | Y: ${b.top}% | W: ${pctW}%`;
+                }
+
+                function onResizeUp() {
+                    isResizing = false;
+                    document.body.style.cursor = "default";
+                    window.removeEventListener("mousemove", onResizeMove);
+                    window.removeEventListener("mouseup", onResizeUp);
+                }
+
+                window.addEventListener("mousemove", onResizeMove);
+                window.addEventListener("mouseup", onResizeUp);
+            });
+        });
+    });
+
+    // Also update simulated Facebook post in review mode
+    if (isReviewModeActive) {
+        const captionTemplate = document.getElementById("fTplCaption") ? document.getElementById("fTplCaption").value : "";
+        const populatedCaption = replaceTokens(captionTemplate, mock);
+        const simBody = document.getElementById("simulatedCaptionBody");
+        if (simBody) simBody.textContent = populatedCaption;
+    }
+
+    if (window.lucide) lucide.createIcons();
+}
+
+/* --- Review Mode Toggle --- */
 function toggleTemplateReviewMode(forceState = null) {
     isReviewModeActive = (forceState !== null) ? forceState : !isReviewModeActive;
 
@@ -1502,47 +1816,6 @@ function toggleTemplateReviewMode(forceState = null) {
     }
 
     renderVisualCanvasPlaceholders();
-    if (window.lucide) lucide.createIcons();
-}
-
-function renderVisualCanvasPlaceholders() {
-    const sSelect = document.getElementById("fTplSeries");
-    const selectedSeriesId = sSelect ? sSelect.value : "";
-    const mock = generateMakeshiftSeriesData(selectedSeriesId);
-
-    const titleEl    = document.querySelector("#ph-title .ph-text");
-    const scheduleEl = document.querySelector("#ph-schedule .ph-text");
-    const weatherEl  = document.querySelector("#ph-weather .ph-text");
-    const taglineEl  = document.querySelector("#ph-tagline .ph-text");
-
-    if (isReviewModeActive) {
-        if (titleEl)    titleEl.textContent = mock.EVENT_NAME;
-        if (scheduleEl) scheduleEl.textContent = `📅 ${mock.RACE_DATE} • ⏰ Briefing: ${mock.START_TIME}`;
-        if (weatherEl)  weatherEl.textContent = `🌤️ ${mock.WEATHER_SNIPPET}`;
-        if (taglineEl)  taglineEl.textContent = `✨ ${mock.TAGLINE}`;
-
-        const captionTemplate = document.getElementById("fTplCaption") ? document.getElementById("fTplCaption").value : "";
-        const populatedCaption = captionTemplate
-            .replace(/\{\{SERIES_NAME\}\}/g, mock.SERIES_NAME)
-            .replace(/\{\{EVENT_NAME\}\}/g, mock.EVENT_NAME)
-            .replace(/\{\{RACE_DATE\}\}/g, mock.RACE_DATE)
-            .replace(/\{\{START_TIME\}\}/g, mock.START_TIME)
-            .replace(/\{\{WEATHER_SNIPPET\}\}/g, mock.WEATHER_SNIPPET)
-            .replace(/\{\{TAGLINE\}\}/g, mock.TAGLINE)
-            .replace(/\{\{VENUE\}\}/g, mock.VENUE)
-            .replace(/\{\{CLASSES\}\}/g, mock.CLASSES)
-            .replace(/\{\{COORDINATOR\}\}/g, mock.COORDINATOR);
-
-        const simBody = document.getElementById("simulatedCaptionBody");
-        if (simBody) simBody.textContent = populatedCaption;
-    } else {
-        if (titleEl)    titleEl.textContent = "{{SERIES_NAME}} — Round Notice";
-        if (scheduleEl) scheduleEl.textContent = "📅 {{RACE_DATE}} • ⏰ 13:00 hrs";
-        if (weatherEl)  weatherEl.textContent = "🌤️ {{WEATHER_SNIPPET}}";
-        if (taglineEl)  taglineEl.textContent = "✨ {{TAGLINE}}";
-    }
-
-    applyPlaceholdersToVisualCanvas();
 }
 
 /* --- Template Modal CRUD Handlers --- */
@@ -1562,7 +1835,7 @@ async function openTemplateModal(templateId = null) {
     document.getElementById("tplErrorBox").style.display = "none";
     document.getElementById("tplModalStatus").className = "modal-status";
 
-    toggleTemplateReviewMode(false); // Reset to edit mode
+    toggleTemplateReviewMode(false);
 
     // Populate Series Select
     const sSelect = document.getElementById("fTplSeries");
@@ -1586,7 +1859,7 @@ async function openTemplateModal(templateId = null) {
                 try {
                     const parsed = JSON.parse(rawJson);
                     if (parsed.placeholders) {
-                        tplPlaceholdersState = Object.assign({}, tplPlaceholdersState, parsed.placeholders);
+                        tplPlaceholdersState = JSON.parse(JSON.stringify(parsed.placeholders));
                     }
                 } catch(e) {}
             }
@@ -1599,34 +1872,24 @@ async function openTemplateModal(templateId = null) {
 ✨ {{TAGLINE}}
 Visitors & guest skippers welcome!`;
 
-        tplPlaceholdersState = {
-            title: { 
-                top: 8, left: 10, align: "center", 
-                fontFamily: "Montserrat", size: "26px", color: "#ffffff", 
-                bold: true, italic: false, underline: false, shadow: true 
-            },
-            schedule: { 
-                top: 44, left: 8, align: "left", 
-                fontFamily: "Inter", size: "14px", color: "#eaf6f6", 
-                bold: false, italic: false, underline: false, shadow: true 
-            },
-            weather: { 
-                top: 44, left: 56, align: "right", 
-                fontFamily: "Inter", size: "14px", color: "#5eead4", 
-                bold: false, italic: false, underline: false, shadow: true 
-            },
-            tagline: { 
-                top: 80, left: 12, align: "center", 
-                fontFamily: "Montserrat", size: "16px", color: "#fbbf24", 
-                bold: true, italic: true, underline: false, shadow: true 
-            }
-        };
+        tplPlaceholdersState = JSON.parse(JSON.stringify(DEFAULT_BLOCKS));
     }
+
+    // Ensure all blocks have default values if loaded from legacy schema
+    Object.keys(tplPlaceholdersState).forEach(k => {
+        const b = tplPlaceholdersState[k];
+        if (!b.label) b.label = k.toUpperCase();
+        if (b.text === undefined) b.text = DEFAULT_BLOCKS[k] ? DEFAULT_BLOCKS[k].text : `{{${k.toUpperCase()}}}`;
+        if (b.width === undefined) b.width = DEFAULT_BLOCKS[k] ? DEFAULT_BLOCKS[k].width : 80;
+    });
 
     await refreshBackgroundDropdown(currentBgId);
     updateCanvasBackground(currentBgId);
-    applyPlaceholdersToVisualCanvas();
-    setActiveCanvasBlock("title");
+
+    activeBlockId = Object.keys(tplPlaceholdersState)[0] || "title";
+    updateBlockSelectorDropdown();
+    renderVisualCanvasPlaceholders();
+    syncActiveBlockControls();
 
     document.getElementById("tplEditorModal").classList.add("open");
     if (window.lucide) lucide.createIcons();
@@ -1637,7 +1900,7 @@ function closeTemplateModal() {
     editingTemplateId = null;
 }
 
-// Upload New Background Picture from Modal
+// Upload Background
 document.getElementById("btnUploadTplImg").addEventListener("click", () => document.getElementById("tplFileInput").click());
 document.getElementById("tplFileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -1778,8 +2041,211 @@ document.getElementById("btnDeleteTemplate").addEventListener("click", async () 
 });
 
 /* =========================================================================
-   TOOLBAR & GLOBAL LISTENERS
+   BLOCK MANAGEMENT (ADD, CLONE, REMOVE, AUTO-LAYOUT)
    ========================================================================= */
+
+// Add New Block
+document.getElementById("btnAddBlock").addEventListener("click", () => {
+    const blockKey = "block_" + Math.random().toString(36).substring(2, 7);
+    const count = Object.keys(tplPlaceholdersState).length + 1;
+    tplPlaceholdersState[blockKey] = {
+        label: `Block ${count}`,
+        text: `Custom line ${count} • {{SERIES_NAME}}`,
+        top: 50, left: 15, width: 70, align: "center",
+        fontFamily: "Inter", size: "14px", color: "#ffffff",
+        bold: false, italic: false, underline: false, uppercase: false,
+        shadow: true, bgStyle: "none"
+    };
+
+    activeBlockId = blockKey;
+    updateBlockSelectorDropdown();
+    renderVisualCanvasPlaceholders();
+    syncActiveBlockControls();
+});
+
+// Clone Active Block
+document.getElementById("btnDuplicateBlock").addEventListener("click", () => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    const base = tplPlaceholdersState[activeBlockId];
+    const newKey = "block_" + Math.random().toString(36).substring(2, 7);
+    
+    tplPlaceholdersState[newKey] = JSON.parse(JSON.stringify(base));
+    tplPlaceholdersState[newKey].label = (base.label || "Block") + " Copy";
+    tplPlaceholdersState[newKey].top = Math.min(85, (base.top || 20) + 6);
+    tplPlaceholdersState[newKey].left = Math.min(85, (base.left || 20) + 4);
+
+    activeBlockId = newKey;
+    updateBlockSelectorDropdown();
+    renderVisualCanvasPlaceholders();
+    syncActiveBlockControls();
+});
+
+// Delete Active Block
+document.getElementById("btnDeleteBlock").addEventListener("click", () => {
+    const keys = Object.keys(tplPlaceholdersState);
+    if (keys.length <= 1) {
+        alert("A template must contain at least one text block.");
+        return;
+    }
+    if (!confirm(`Delete active block '${tplPlaceholdersState[activeBlockId]?.label || activeBlockId}'?`)) return;
+
+    delete tplPlaceholdersState[activeBlockId];
+    activeBlockId = Object.keys(tplPlaceholdersState)[0];
+    updateBlockSelectorDropdown();
+    renderVisualCanvasPlaceholders();
+    syncActiveBlockControls();
+});
+
+// Reset Positions
+document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
+    tplPlaceholdersState = JSON.parse(JSON.stringify(DEFAULT_BLOCKS));
+    activeBlockId = "title";
+    updateBlockSelectorDropdown();
+    renderVisualCanvasPlaceholders();
+    syncActiveBlockControls();
+});
+
+/* =========================================================================
+   TOOLBAR & TYPOGRAPHY EVENT LISTENERS
+   ========================================================================= */
+
+// Block text area line-by-line input
+document.getElementById("activeBlockTextArea").addEventListener("input", e => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].text = e.target.value;
+    renderVisualCanvasPlaceholders();
+});
+
+// Block selector dropdown change
+document.getElementById("activeBlockSelect").addEventListener("change", e => {
+    setActiveCanvasBlock(e.target.value);
+});
+
+// Font Family
+document.getElementById("activeFontFamilySelect").addEventListener("change", e => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].fontFamily = e.target.value;
+    renderVisualCanvasPlaceholders();
+});
+
+// Font Size
+document.getElementById("activeFontSizeSelect").addEventListener("change", e => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].size = e.target.value;
+    renderVisualCanvasPlaceholders();
+});
+
+// Text Color
+document.getElementById("activeColorPicker").addEventListener("input", e => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].color = e.target.value;
+    renderVisualCanvasPlaceholders();
+});
+
+// Bold
+document.getElementById("btnToggleBold").addEventListener("click", function() {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].bold = !tplPlaceholdersState[activeBlockId].bold;
+    this.classList.toggle("active", tplPlaceholdersState[activeBlockId].bold);
+    renderVisualCanvasPlaceholders();
+});
+
+// Italic
+document.getElementById("btnToggleItalic").addEventListener("click", function() {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].italic = !tplPlaceholdersState[activeBlockId].italic;
+    this.classList.toggle("active", tplPlaceholdersState[activeBlockId].italic);
+    renderVisualCanvasPlaceholders();
+});
+
+// Underline
+document.getElementById("btnToggleUnderline").addEventListener("click", function() {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].underline = !tplPlaceholdersState[activeBlockId].underline;
+    this.classList.toggle("active", tplPlaceholdersState[activeBlockId].underline);
+    renderVisualCanvasPlaceholders();
+});
+
+// Uppercase
+document.getElementById("btnToggleUppercase").addEventListener("click", function() {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].uppercase = !tplPlaceholdersState[activeBlockId].uppercase;
+    this.classList.toggle("active", tplPlaceholdersState[activeBlockId].uppercase);
+    renderVisualCanvasPlaceholders();
+});
+
+// Shadow
+document.getElementById("btnToggleShadow").addEventListener("click", function() {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].shadow = !tplPlaceholdersState[activeBlockId].shadow;
+    this.classList.toggle("active", tplPlaceholdersState[activeBlockId].shadow);
+    renderVisualCanvasPlaceholders();
+});
+
+// Alignments
+document.querySelectorAll(".tpl-align-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+        document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
+        this.classList.add("active");
+        if (tplPlaceholdersState[activeBlockId]) {
+            tplPlaceholdersState[activeBlockId].align = this.dataset.align;
+            renderVisualCanvasPlaceholders();
+        }
+    });
+});
+
+// Backdrop Pill Style
+document.getElementById("activeBgStyleSelect").addEventListener("change", e => {
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].bgStyle = e.target.value;
+    renderVisualCanvasPlaceholders();
+});
+
+// Width Slider
+document.getElementById("activeWidthRange").addEventListener("input", e => {
+    const val = Number(e.target.value);
+    document.getElementById("activeWidthLabel").textContent = val + "%";
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].width = val;
+
+    const el = document.getElementById("ph-" + activeBlockId);
+    if (el) el.style.width = val + "%";
+
+    const coordEl = document.getElementById("canvasCoordsIndicator");
+    if (coordEl) coordEl.textContent = `X: ${tplPlaceholdersState[activeBlockId].left}% | Y: ${tplPlaceholdersState[activeBlockId].top}% | W: ${val}%`;
+});
+
+// Review Mode Button
+document.getElementById("btnToggleTplReview").addEventListener("click", () => toggleTemplateReviewMode());
+
+// Series or Caption input updates in review mode
+document.getElementById("fTplSeries").addEventListener("change", () => {
+    if (isReviewModeActive) renderVisualCanvasPlaceholders();
+});
+
+document.getElementById("fTplCaption").addEventListener("input", () => {
+    if (isReviewModeActive) renderVisualCanvasPlaceholders();
+});
+
+// Insert Default Blocks in Caption
+document.getElementById("btnInsertTemplateBlocks").addEventListener("click", () => {
+    document.getElementById("fTplCaption").value = 
+`[AI_BLOCK: HEADER]
+⛵ {{SERIES_NAME}} — Round Notice
+📅 {{RACE_DATE}} • Briefing: 13:00 hrs
+
+[AI_BLOCK: CONDITIONS]
+🌤️ Forecast: {{WEATHER_SNIPPET}}
+
+[AI_BLOCK: TAGLINE]
+✨ {{TAGLINE}}
+
+[AI_BLOCK: CTA]
+Spectators and guest skippers welcome!`;
+});
+
+// Background selection change
+document.getElementById("fTplBgSelect").addEventListener("change", e => updateCanvasBackground(e.target.value));
 
 // Queue Controls
 document.getElementById("searchQueue").addEventListener("input", renderTable);
@@ -1821,130 +2287,13 @@ document.getElementById("modalSave").addEventListener("click", () => savePost(fa
 document.getElementById("modalActionBtn").addEventListener("click", () => savePost(true));
 document.getElementById("postModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
 
-// Template Controls
+// Template Modal Close
 document.getElementById("newTemplateBtn").addEventListener("click", () => openTemplateModal());
 document.getElementById("tplModalClose").addEventListener("click", closeTemplateModal);
 document.getElementById("tplModalCancel").addEventListener("click", closeTemplateModal);
 document.getElementById("searchTemplates").addEventListener("input", renderTemplatesTable);
 document.getElementById("filterTplSeries").addEventListener("change", renderTemplatesTable);
 document.getElementById("refreshTemplatesBtn").addEventListener("click", loadTemplates);
-document.getElementById("fTplBgSelect").addEventListener("change", e => updateCanvasBackground(e.target.value));
-
-document.getElementById("btnInsertTemplateBlocks").addEventListener("click", () => {
-    document.getElementById("fTplCaption").value = 
-`[AI_BLOCK: HEADER]
-⛵ {{SERIES_NAME}} — Round Notice
-📅 {{RACE_DATE}} • Briefing: 13:00 hrs
-
-[AI_BLOCK: CONDITIONS]
-🌤️ Forecast: {{WEATHER_SNIPPET}}
-
-[AI_BLOCK: TAGLINE]
-✨ {{TAGLINE}}
-
-[AI_BLOCK: CTA]
-Spectators and guest skippers welcome!`;
-});
-
-// Typography Event Listeners
-document.getElementById("activeBlockSelect").addEventListener("change", e => setActiveCanvasBlock(e.target.value));
-
-document.getElementById("activeFontFamilySelect").addEventListener("change", e => {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].fontFamily = e.target.value;
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("activeFontSizeSelect").addEventListener("change", e => {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].size = e.target.value;
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("activeColorPicker").addEventListener("input", e => {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].color = e.target.value;
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("btnToggleBold").addEventListener("click", function() {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].bold = !tplPlaceholdersState[currentTplBlock].bold;
-    this.classList.toggle("active", tplPlaceholdersState[currentTplBlock].bold);
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("btnToggleItalic").addEventListener("click", function() {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].italic = !tplPlaceholdersState[currentTplBlock].italic;
-    this.classList.toggle("active", tplPlaceholdersState[currentTplBlock].italic);
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("btnToggleUnderline").addEventListener("click", function() {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].underline = !tplPlaceholdersState[currentTplBlock].underline;
-    this.classList.toggle("active", tplPlaceholdersState[currentTplBlock].underline);
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.getElementById("btnToggleShadow").addEventListener("click", function() {
-    if (!tplPlaceholdersState[currentTplBlock]) return;
-    tplPlaceholdersState[currentTplBlock].shadow = !tplPlaceholdersState[currentTplBlock].shadow;
-    this.classList.toggle("active", tplPlaceholdersState[currentTplBlock].shadow);
-    applyTypographyToBlock(currentTplBlock);
-});
-
-document.querySelectorAll(".tpl-align-btn").forEach(btn => {
-    btn.addEventListener("click", function() {
-        document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
-        this.classList.add("active");
-        if (tplPlaceholdersState[currentTplBlock]) {
-            tplPlaceholdersState[currentTplBlock].align = this.dataset.align;
-            applyTypographyToBlock(currentTplBlock);
-        }
-    });
-});
-
-document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
-    tplPlaceholdersState = {
-        title: { 
-            top: 8, left: 10, align: "center", 
-            fontFamily: "Montserrat", size: "26px", color: "#ffffff", 
-            bold: true, italic: false, underline: false, shadow: true 
-        },
-        schedule: { 
-            top: 44, left: 8, align: "left", 
-            fontFamily: "Inter", size: "14px", color: "#eaf6f6", 
-            bold: false, italic: false, underline: false, shadow: true 
-        },
-        weather: { 
-            top: 44, left: 56, align: "right", 
-            fontFamily: "Inter", size: "14px", color: "#5eead4", 
-            bold: false, italic: false, underline: false, shadow: true 
-        },
-        tagline: { 
-            top: 80, left: 12, align: "center", 
-            fontFamily: "Montserrat", size: "16px", color: "#fbbf24", 
-            bold: true, italic: true, underline: false, shadow: true 
-        }
-    };
-    applyPlaceholdersToVisualCanvas();
-    setActiveCanvasBlock(currentTplBlock);
-});
-
-document.getElementById("btnToggleTplReview").addEventListener("click", () => toggleTemplateReviewMode());
-
-document.getElementById("fTplSeries").addEventListener("change", () => {
-    if (isReviewModeActive) renderVisualCanvasPlaceholders();
-});
-
-document.getElementById("fTplCaption").addEventListener("input", () => {
-    if (isReviewModeActive) renderVisualCanvasPlaceholders();
-});
-
-// Canvas Setup
-setupCanvasInteractions();
 
 /* --- Init --- */
 Promise.all([
