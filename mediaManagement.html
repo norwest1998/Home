@@ -217,7 +217,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 #tplCanvasContainer {
     position: relative;
     width: 100%;
-    height: 420px;
+    height: 430px;
     background: #071b2c;
     border: 1px solid var(--glass-border);
     border-radius: 10px;
@@ -237,6 +237,9 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
     user-select: none;
     min-width: 60px;
+    min-height: 32px;
+    display: flex;
+    flex-direction: column;
 }
 
 .draggable-placeholder:hover {
@@ -254,8 +257,9 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
     pointer-events: none;
+    flex-shrink: 0;
 }
 
 .draggable-placeholder .drag-handle-tag {
@@ -278,6 +282,16 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     border-color: rgba(251, 191, 36, 0.45);
 }
 
+/* Vertical Alignment wrapper inside placeholder */
+.ph-text-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    justify-content: center; /* Default middle */
+}
+
 .ph-text-content {
     display: block;
     line-height: 1.25;
@@ -285,6 +299,7 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     white-space: pre-line;
     outline: none;
     cursor: text;
+    width: 100%;
 }
 
 /* Resize Handles */
@@ -316,8 +331,23 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     z-index: 20;
 }
 
+.resize-handle-s {
+    position: absolute;
+    height: 6px;
+    width: 22px;
+    bottom: -4px;
+    left: calc(50% - 11px);
+    background: #fbbf24;
+    border: 1px solid #071b2c;
+    border-radius: 2px;
+    cursor: ns-resize;
+    display: none;
+    z-index: 20;
+}
+
 .draggable-placeholder.active-block .resize-handle-se,
-.draggable-placeholder.active-block .resize-handle-e {
+.draggable-placeholder.active-block .resize-handle-e,
+.draggable-placeholder.active-block .resize-handle-s {
     display: block;
 }
 
@@ -335,7 +365,8 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 }
 .tpl-review-active .draggable-placeholder .drag-header-bar,
 .tpl-review-active .resize-handle-se,
-.tpl-review-active .resize-handle-e {
+.tpl-review-active .resize-handle-e,
+.tpl-review-active .resize-handle-s {
     display: none !important;
 }
 .tpl-review-active .ph-text-content {
@@ -583,12 +614,12 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
     <!-- ===================== ADVANCED SERIES TEMPLATE & PLACEMENT MODAL ===================== -->
     <div class="modal-overlay" id="tplEditorModal">
-        <div class="modal" style="max-width: 980px;">
+        <div class="modal" style="max-width: 1020px;">
             <div class="modal-header">
                 <div>
                     <h3 id="tplModalTitle" style="color:var(--foam); font-size:18px;">Series Notice Template &amp; Artwork Studio</h3>
                     <p style="font-size:11.5px; color:var(--foam-dim); margin-top:2px;">
-                        Interactive block sizing, drag-to-position, and line-by-line custom typography directly on artwork.
+                        Interactive width/height sliders, vertical alignment, and custom line-by-line typography directly over artwork.
                     </p>
                 </div>
                 <button class="modal-close" id="tplModalClose">✕</button>
@@ -662,12 +693,12 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                 <textarea id="activeBlockTextArea" placeholder="Enter line-by-line block text or placeholders..." style="min-height:55px; font-size:12.5px; padding:6px 10px;"></textarea>
             </div>
 
-            <!-- Full Typography & Sizing Toolbar -->
+            <!-- Full Typography, Alignment & Sizing Toolbar -->
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); padding:8px 12px; border-radius:10px;">
                 <!-- Font Family -->
                 <div style="display:flex; align-items:center; gap:5px;">
                     <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Font:</span>
-                    <select id="activeFontFamilySelect" class="glass-select" style="min-width:125px; padding:3px 20px 3px 8px; font-size:11.5px;">
+                    <select id="activeFontFamilySelect" class="glass-select" style="min-width:120px; padding:3px 20px 3px 8px; font-size:11.5px;">
                         <option value="Inter">Inter (Clean)</option>
                         <option value="Montserrat">Montserrat (Modern)</option>
                         <option value="Oswald">Oswald (Condensed)</option>
@@ -716,14 +747,23 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     <button type="button" class="typo-btn active" id="btnToggleShadow" title="Drop Shadow for photo readability">Shadow</button>
                 </div>
 
-                <!-- Alignment -->
-                <div style="display:flex; gap:2px;">
+                <!-- Horizontal Alignment -->
+                <div style="display:flex; align-items:center; gap:2px;">
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-right:2px;">H:</span>
                     <button type="button" class="typo-btn tpl-align-btn" data-align="left" title="Align Left">L</button>
                     <button type="button" class="typo-btn tpl-align-btn active" data-align="center" title="Align Center">C</button>
                     <button type="button" class="typo-btn tpl-align-btn" data-align="right" title="Align Right">R</button>
                 </div>
 
-                <!-- Background Scrim / Pill -->
+                <!-- Vertical Alignment -->
+                <div style="display:flex; align-items:center; gap:2px;">
+                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim); margin-right:2px;">V:</span>
+                    <button type="button" class="typo-btn tpl-valign-btn" data-valign="top" title="Vertical Align: Top">Top</button>
+                    <button type="button" class="typo-btn tpl-valign-btn active" data-valign="middle" title="Vertical Align: Middle">Mid</button>
+                    <button type="button" class="typo-btn tpl-valign-btn" data-valign="bottom" title="Vertical Align: Bottom">Bot</button>
+                </div>
+
+                <!-- Backdrop Pill -->
                 <div style="display:flex; align-items:center; gap:5px;">
                     <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Backdrop:</span>
                     <select id="activeBgStyleSelect" class="glass-select" style="min-width:105px; padding:3px 20px 3px 8px; font-size:11.5px;">
@@ -734,11 +774,21 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
                     </select>
                 </div>
 
-                <!-- Sizing / Width Slider -->
-                <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
-                    <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Width:</span>
-                    <input type="range" id="activeWidthRange" min="15" max="100" value="80" style="width:85px; cursor:pointer;" title="Adjust block width %">
-                    <span id="activeWidthLabel" style="font-size:11px; font-family:var(--font-data); color:var(--foam-dim); min-width:28px;">80%</span>
+                <!-- Sizing Sliders: Width & Height -->
+                <div style="display:flex; align-items:center; gap:12px; margin-left:auto; flex-wrap:wrap;">
+                    <!-- Width Slider -->
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Width:</span>
+                        <input type="range" id="activeWidthRange" min="15" max="100" value="80" style="width:75px; cursor:pointer;" title="Adjust block width %">
+                        <span id="activeWidthLabel" style="font-size:11px; font-family:var(--font-data); color:var(--foam-dim); min-width:28px;">80%</span>
+                    </div>
+
+                    <!-- Height Slider -->
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <span style="font-size:10px; font-family:var(--font-data); text-transform:uppercase; color:var(--foam-dim);">Height:</span>
+                        <input type="range" id="activeHeightRange" min="0" max="70" value="0" style="width:75px; cursor:pointer;" title="Adjust block height % (0 = Auto)">
+                        <span id="activeHeightLabel" style="font-size:11px; font-family:var(--font-data); color:var(--foam-dim); min-width:32px;">Auto</span>
+                    </div>
                 </div>
             </div>
 
@@ -746,12 +796,11 @@ table.media-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
             <div class="form-row full">
                 <div class="form-group">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-                        <label>Visual Placement Canvas (Drag block to move • Drag corner handles to resize width • Click to edit)</label>
-                        <span style="font-size:10px; color:var(--glow); font-family:var(--font-data);" id="canvasCoordsIndicator">X: 10% | Y: 8% | W: 80%</span>
+                        <label>Visual Placement Canvas (Drag block to move • Drag corner/bottom handles to resize • Click to edit)</label>
+                        <span style="font-size:10px; color:var(--glow); font-family:var(--font-data);" id="canvasCoordsIndicator">X: 10% | Y: 8% | W: 80% | H: Auto</span>
                     </div>
                     <div id="tplCanvasContainer">
                         <img id="tplCanvasBg" src="/Home/images/classes/smmc-logo.png" style="width:100%; height:100%; object-fit:cover; opacity:0.85; pointer-events:none;">
-                        <!-- Draggable / Resizable Placeholder Blocks are rendered dynamically -->
                     </div>
                 </div>
             </div>
@@ -830,12 +879,12 @@ let editingTemplateId = null;
 let activeBlockId = "title";
 let isReviewModeActive = false;
 
-// Default Template Blocks State with Complete Styling & Content
+// Default Template Blocks State with Height & Vertical Alignment
 const DEFAULT_BLOCKS = {
     title: {
         label: "Title Block",
         text: "{{SERIES_NAME}} — Round Notice",
-        top: 8, left: 10, width: 80, align: "center",
+        top: 8, left: 10, width: 80, height: "auto", align: "center", valign: "middle",
         fontFamily: "Montserrat", size: "26px", color: "#ffffff",
         bold: true, italic: false, underline: false, uppercase: false,
         shadow: true, bgStyle: "none"
@@ -843,7 +892,7 @@ const DEFAULT_BLOCKS = {
     schedule: {
         label: "Schedule",
         text: "📅 {{RACE_DATE}}\n⏰ Briefing: {{START_TIME}}",
-        top: 42, left: 8, width: 42, align: "left",
+        top: 42, left: 8, width: 42, height: "auto", align: "left", valign: "middle",
         fontFamily: "Inter", size: "14px", color: "#eaf6f6",
         bold: false, italic: false, underline: false, uppercase: false,
         shadow: true, bgStyle: "none"
@@ -851,7 +900,7 @@ const DEFAULT_BLOCKS = {
     weather: {
         label: "Weather",
         text: "🌤️ {{WEATHER_SNIPPET}}",
-        top: 42, left: 54, width: 40, align: "right",
+        top: 42, left: 54, width: 40, height: "auto", align: "right", valign: "middle",
         fontFamily: "Inter", size: "14px", color: "#5eead4",
         bold: false, italic: false, underline: false, uppercase: false,
         shadow: true, bgStyle: "none"
@@ -859,7 +908,7 @@ const DEFAULT_BLOCKS = {
     tagline: {
         label: "Tagline",
         text: "✨ {{TAGLINE}}",
-        top: 80, left: 10, width: 80, align: "center",
+        top: 80, left: 10, width: 80, height: "auto", align: "center", valign: "middle",
         fontFamily: "Montserrat", size: "16px", color: "#fbbf24",
         bold: true, italic: true, underline: false, uppercase: false,
         shadow: true, bgStyle: "none"
@@ -905,6 +954,14 @@ function buildFacebookUrl(postID) {
 }
 
 const isFailedStatus = s => s === "FAILED" || s === "VIEWED-FAILED";
+
+function updateCoordIndicator(b) {
+    const coordEl = document.getElementById("canvasCoordsIndicator");
+    if (coordEl && b) {
+        const hStr = (b.height && b.height !== "auto" && Number(b.height) > 0) ? `${b.height}%` : "Auto";
+        coordEl.textContent = `X: ${b.left}% | Y: ${b.top}% | W: ${b.width || 80}% | H: ${hStr}`;
+    }
+}
 
 /* --- Tab Switching --- */
 window.switchMediaTab = function(tab) {
@@ -1440,7 +1497,6 @@ function renderTemplatesTable() {
         const by = gv(r, "UpdatedBy") || "System";
         const caption = gv(r, "CaptionTemplate");
 
-        // Parse block count
         let count = 4;
         try {
             const p = JSON.parse(gv(r, "TemplateJson"));
@@ -1529,25 +1585,36 @@ function syncActiveBlockControls() {
     const shadowBtn = document.getElementById("btnToggleShadow");
     if (shadowBtn) shadowBtn.classList.toggle("active", cfg.shadow !== false);
 
-    // Alignment
+    // Horizontal Alignment
     document.querySelectorAll(".tpl-align-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.align === (cfg.align || "center"));
+    });
+
+    // Vertical Alignment
+    document.querySelectorAll(".tpl-valign-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.valign === (cfg.valign || "middle"));
     });
 
     // Backdrop Pill
     const bgSel = document.getElementById("activeBgStyleSelect");
     if (bgSel) bgSel.value = cfg.bgStyle || "none";
 
-    // Width
+    // Width Slider
     const wRange = document.getElementById("activeWidthRange");
     const wLabel = document.getElementById("activeWidthLabel");
     const wVal = Number(cfg.width) || 80;
     if (wRange) wRange.value = wVal;
     if (wLabel) wLabel.textContent = wVal + "%";
 
-    // Update Coordinate readout
-    const coordEl = document.getElementById("canvasCoordsIndicator");
-    if (coordEl) coordEl.textContent = `X: ${cfg.left}% | Y: ${cfg.top}% | W: ${cfg.width || 80}%`;
+    // Height Slider
+    const hRange = document.getElementById("activeHeightRange");
+    const hLabel = document.getElementById("activeHeightLabel");
+    const hVal = (cfg.height && cfg.height !== "auto") ? Number(cfg.height) : 0;
+    if (hRange) hRange.value = hVal;
+    if (hLabel) hLabel.textContent = hVal > 0 ? hVal + "%" : "Auto";
+
+    // Coordinate readout
+    updateCoordIndicator(cfg);
 }
 
 function setActiveCanvasBlock(blockKey) {
@@ -1613,7 +1680,6 @@ function renderVisualCanvasPlaceholders() {
     const container = document.getElementById("tplCanvasContainer");
     if (!container) return;
 
-    const bgImg = document.getElementById("tplCanvasBg");
     // Remove old placeholders but keep canvas background image
     container.querySelectorAll(".draggable-placeholder").forEach(el => el.remove());
 
@@ -1634,16 +1700,30 @@ function renderVisualCanvasPlaceholders() {
         el.style.top = (b.top !== undefined ? b.top : 10) + "%";
         el.style.left = (b.left !== undefined ? b.left : 10) + "%";
         el.style.width = (b.width !== undefined ? b.width : 80) + "%";
-        el.style.textAlign = b.align || "center";
 
-        // Display text (Raw template or resolved in review mode)
+        if (b.height && b.height !== "auto" && Number(b.height) > 0) {
+            el.style.height = b.height + "%";
+        } else {
+            el.style.height = "auto";
+        }
+
+        // Display text
         const rawContent = b.text !== undefined ? b.text : `{{${key.toUpperCase()}}}`;
         const displayContent = isReviewModeActive ? replaceTokens(rawContent, mock) : rawContent;
 
-        // Drag bar and tag
+        // Drag bar
         const dragBar = document.createElement("div");
         dragBar.className = "drag-header-bar";
         dragBar.innerHTML = `<span class="drag-handle-tag"><i data-lucide="grip-vertical" size="10"></i> ${escapeHtml(b.label || key)}</span>`;
+
+        // Text wrapper for Vertical Alignment
+        const textWrap = document.createElement("div");
+        textWrap.className = "ph-text-wrap";
+        
+        const vAlign = b.valign || "middle";
+        if (vAlign === "top") textWrap.style.justifyContent = "flex-start";
+        else if (vAlign === "bottom") textWrap.style.justifyContent = "flex-end";
+        else textWrap.style.justifyContent = "center";
 
         // Text span (supports line breaks and typography)
         const textSpan = document.createElement("span");
@@ -1651,7 +1731,8 @@ function renderVisualCanvasPlaceholders() {
         textSpan.textContent = displayContent;
         textSpan.contentEditable = !isReviewModeActive;
 
-        // Typography styles
+        // Typography styles & horizontal alignment
+        textSpan.style.textAlign = b.align || "center";
         textSpan.style.fontFamily = b.fontFamily || "Inter";
         textSpan.style.fontSize = b.size || "14px";
         textSpan.style.color = b.color || "#ffffff";
@@ -1663,19 +1744,29 @@ function renderVisualCanvasPlaceholders() {
             ? "0 2px 4px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.7)" 
             : "none";
 
-        // Resize handles (Right edge & Bottom-right corner)
+        textWrap.appendChild(textSpan);
+
+        // Resize handles:
+        // 1. SE = Corner (resizes Width & Height together)
         const resizeHandleSE = document.createElement("div");
         resizeHandleSE.className = "resize-handle-se";
-        resizeHandleSE.title = "Drag to resize block width";
+        resizeHandleSE.title = "Drag corner to resize width & height";
 
+        // 2. E = Right Edge (resizes Width only)
         const resizeHandleE = document.createElement("div");
         resizeHandleE.className = "resize-handle-e";
-        resizeHandleE.title = "Drag to resize block width";
+        resizeHandleE.title = "Drag edge to resize width";
+
+        // 3. S = Bottom Edge (resizes Height only)
+        const resizeHandleS = document.createElement("div");
+        resizeHandleS.className = "resize-handle-s";
+        resizeHandleS.title = "Drag edge to resize height";
 
         el.appendChild(dragBar);
-        el.appendChild(textSpan);
+        el.appendChild(textWrap);
         el.appendChild(resizeHandleSE);
         el.appendChild(resizeHandleE);
+        el.appendChild(resizeHandleS);
         container.appendChild(el);
 
         // Inline live text editing sync
@@ -1691,7 +1782,7 @@ function renderVisualCanvasPlaceholders() {
         // Mouse Down for Dragging & Activating
         el.addEventListener("mousedown", (e) => {
             if (isReviewModeActive) return;
-            if (e.target.classList.contains("resize-handle-se") || e.target.classList.contains("resize-handle-e")) return;
+            if (e.target.classList.contains("resize-handle-se") || e.target.classList.contains("resize-handle-e") || e.target.classList.contains("resize-handle-s")) return;
 
             setActiveCanvasBlock(key);
 
@@ -1720,8 +1811,7 @@ function renderVisualCanvasPlaceholders() {
                 b.left = pctLeft;
                 b.top = pctTop;
 
-                const coordEl = document.getElementById("canvasCoordsIndicator");
-                if (coordEl) coordEl.textContent = `X: ${pctLeft}% | Y: ${pctTop}% | W: ${b.width || 80}%`;
+                updateCoordIndicator(b);
             }
 
             function onMouseUp() {
@@ -1735,52 +1825,143 @@ function renderVisualCanvasPlaceholders() {
             window.addEventListener("mouseup", onMouseUp);
         });
 
-        // Interactive Resize Event Handlers
-        [resizeHandleSE, resizeHandleE].forEach(handle => {
-            handle.addEventListener("mousedown", (e) => {
-                e.stopPropagation();
-                if (isReviewModeActive) return;
+        // Corner Resize: Resizes Width & Height together
+        resizeHandleSE.addEventListener("mousedown", (e) => {
+            e.stopPropagation();
+            if (isReviewModeActive) return;
+            setActiveCanvasBlock(key);
 
-                setActiveCanvasBlock(key);
+            let isResizing = true;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origWidth = el.offsetWidth;
+            const origHeight = el.offsetHeight;
+            document.body.style.cursor = "se-resize";
 
-                let isResizing = true;
-                const startX = e.clientX;
-                const origWidth = el.offsetWidth;
-                document.body.style.cursor = "ew-resize";
+            function onResizeMove(moveEvt) {
+                if (!isResizing) return;
+                const dx = moveEvt.clientX - startX;
+                const dy = moveEvt.clientY - startY;
+                const cRect = container.getBoundingClientRect();
 
-                function onResizeMove(moveEvt) {
-                    if (!isResizing) return;
-                    const dx = moveEvt.clientX - startX;
-                    const cRect = container.getBoundingClientRect();
-                    const newW = Math.max(50, Math.min(cRect.width - el.offsetLeft, origWidth + dx));
-                    const pctW = Math.round((newW / cRect.width) * 100);
+                // Width calculation
+                const newW = Math.max(50, Math.min(cRect.width - el.offsetLeft, origWidth + dx));
+                const pctW = Math.round((newW / cRect.width) * 100);
+                el.style.width = pctW + "%";
+                b.width = pctW;
 
-                    el.style.width = pctW + "%";
-                    b.width = pctW;
+                // Height calculation
+                const newH = Math.max(28, Math.min(cRect.height - el.offsetTop, origHeight + dy));
+                const pctH = Math.round((newH / cRect.height) * 100);
+                el.style.height = pctH + "%";
+                b.height = pctH;
 
-                    const wRange = document.getElementById("activeWidthRange");
-                    const wLabel = document.getElementById("activeWidthLabel");
-                    if (wRange) wRange.value = pctW;
-                    if (wLabel) wLabel.textContent = pctW + "%";
+                const wRange = document.getElementById("activeWidthRange");
+                const wLabel = document.getElementById("activeWidthLabel");
+                if (wRange) wRange.value = pctW;
+                if (wLabel) wLabel.textContent = pctW + "%";
 
-                    const coordEl = document.getElementById("canvasCoordsIndicator");
-                    if (coordEl) coordEl.textContent = `X: ${b.left}% | Y: ${b.top}% | W: ${pctW}%`;
-                }
+                const hRange = document.getElementById("activeHeightRange");
+                const hLabel = document.getElementById("activeHeightLabel");
+                if (hRange) hRange.value = pctH;
+                if (hLabel) hLabel.textContent = pctH + "%";
 
-                function onResizeUp() {
-                    isResizing = false;
-                    document.body.style.cursor = "default";
-                    window.removeEventListener("mousemove", onResizeMove);
-                    window.removeEventListener("mouseup", onResizeUp);
-                }
+                updateCoordIndicator(b);
+            }
 
-                window.addEventListener("mousemove", onResizeMove);
-                window.addEventListener("mouseup", onResizeUp);
-            });
+            function onResizeUp() {
+                isResizing = false;
+                document.body.style.cursor = "default";
+                window.removeEventListener("mousemove", onResizeMove);
+                window.removeEventListener("mouseup", onResizeUp);
+            }
+
+            window.addEventListener("mousemove", onResizeMove);
+            window.addEventListener("mouseup", onResizeUp);
+        });
+
+        // Right Edge Resize: Resizes Width only
+        resizeHandleE.addEventListener("mousedown", (e) => {
+            e.stopPropagation();
+            if (isReviewModeActive) return;
+            setActiveCanvasBlock(key);
+
+            let isResizing = true;
+            const startX = e.clientX;
+            const origWidth = el.offsetWidth;
+            document.body.style.cursor = "ew-resize";
+
+            function onResizeMove(moveEvt) {
+                if (!isResizing) return;
+                const dx = moveEvt.clientX - startX;
+                const cRect = container.getBoundingClientRect();
+                const newW = Math.max(50, Math.min(cRect.width - el.offsetLeft, origWidth + dx));
+                const pctW = Math.round((newW / cRect.width) * 100);
+
+                el.style.width = pctW + "%";
+                b.width = pctW;
+
+                const wRange = document.getElementById("activeWidthRange");
+                const wLabel = document.getElementById("activeWidthLabel");
+                if (wRange) wRange.value = pctW;
+                if (wLabel) wLabel.textContent = pctW + "%";
+
+                updateCoordIndicator(b);
+            }
+
+            function onResizeUp() {
+                isResizing = false;
+                document.body.style.cursor = "default";
+                window.removeEventListener("mousemove", onResizeMove);
+                window.removeEventListener("mouseup", onResizeUp);
+            }
+
+            window.addEventListener("mousemove", onResizeMove);
+            window.addEventListener("mouseup", onResizeUp);
+        });
+
+        // Bottom Edge Resize: Resizes Height only
+        resizeHandleS.addEventListener("mousedown", (e) => {
+            e.stopPropagation();
+            if (isReviewModeActive) return;
+            setActiveCanvasBlock(key);
+
+            let isResizing = true;
+            const startY = e.clientY;
+            const origHeight = el.offsetHeight;
+            document.body.style.cursor = "ns-resize";
+
+            function onResizeMove(moveEvt) {
+                if (!isResizing) return;
+                const dy = moveEvt.clientY - startY;
+                const cRect = container.getBoundingClientRect();
+                const newH = Math.max(28, Math.min(cRect.height - el.offsetTop, origHeight + dy));
+                const pctH = Math.round((newH / cRect.height) * 100);
+
+                el.style.height = pctH + "%";
+                b.height = pctH;
+
+                const hRange = document.getElementById("activeHeightRange");
+                const hLabel = document.getElementById("activeHeightLabel");
+                if (hRange) hRange.value = pctH;
+                if (hLabel) hLabel.textContent = pctH + "%";
+
+                updateCoordIndicator(b);
+            }
+
+            function onResizeUp() {
+                isResizing = false;
+                document.body.style.cursor = "default";
+                window.removeEventListener("mousemove", onResizeMove);
+                window.removeEventListener("mouseup", onResizeUp);
+            }
+
+            window.addEventListener("mousemove", onResizeMove);
+            window.addEventListener("mouseup", onResizeUp);
         });
     });
 
-    // Also update simulated Facebook post in review mode
+    // Simulated Facebook post in review mode
     if (isReviewModeActive) {
         const captionTemplate = document.getElementById("fTplCaption") ? document.getElementById("fTplCaption").value : "";
         const populatedCaption = replaceTokens(captionTemplate, mock);
@@ -1881,6 +2062,8 @@ Visitors & guest skippers welcome!`;
         if (!b.label) b.label = k.toUpperCase();
         if (b.text === undefined) b.text = DEFAULT_BLOCKS[k] ? DEFAULT_BLOCKS[k].text : `{{${k.toUpperCase()}}}`;
         if (b.width === undefined) b.width = DEFAULT_BLOCKS[k] ? DEFAULT_BLOCKS[k].width : 80;
+        if (b.height === undefined) b.height = "auto";
+        if (b.valign === undefined) b.valign = "middle";
     });
 
     await refreshBackgroundDropdown(currentBgId);
@@ -2051,7 +2234,7 @@ document.getElementById("btnAddBlock").addEventListener("click", () => {
     tplPlaceholdersState[blockKey] = {
         label: `Block ${count}`,
         text: `Custom line ${count} • {{SERIES_NAME}}`,
-        top: 50, left: 15, width: 70, align: "center",
+        top: 50, left: 15, width: 70, height: "auto", align: "center", valign: "middle",
         fontFamily: "Inter", size: "14px", color: "#ffffff",
         bold: false, italic: false, underline: false, uppercase: false,
         shadow: true, bgStyle: "none"
@@ -2106,7 +2289,7 @@ document.getElementById("btnAutoLayoutBlocks").addEventListener("click", () => {
 });
 
 /* =========================================================================
-   TOOLBAR & TYPOGRAPHY EVENT LISTENERS
+   TOOLBAR, ALIGNMENT & SIZING EVENT LISTENERS
    ========================================================================= */
 
 // Block text area line-by-line input
@@ -2182,13 +2365,25 @@ document.getElementById("btnToggleShadow").addEventListener("click", function() 
     renderVisualCanvasPlaceholders();
 });
 
-// Alignments
+// Horizontal Alignments (L, C, R)
 document.querySelectorAll(".tpl-align-btn").forEach(btn => {
     btn.addEventListener("click", function() {
         document.querySelectorAll(".tpl-align-btn").forEach(b => b.classList.remove("active"));
         this.classList.add("active");
         if (tplPlaceholdersState[activeBlockId]) {
             tplPlaceholdersState[activeBlockId].align = this.dataset.align;
+            renderVisualCanvasPlaceholders();
+        }
+    });
+});
+
+// Vertical Alignments (Top, Middle, Bottom)
+document.querySelectorAll(".tpl-valign-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+        document.querySelectorAll(".tpl-valign-btn").forEach(b => b.classList.remove("active"));
+        this.classList.add("active");
+        if (tplPlaceholdersState[activeBlockId]) {
+            tplPlaceholdersState[activeBlockId].valign = this.dataset.valign;
             renderVisualCanvasPlaceholders();
         }
     });
@@ -2211,8 +2406,20 @@ document.getElementById("activeWidthRange").addEventListener("input", e => {
     const el = document.getElementById("ph-" + activeBlockId);
     if (el) el.style.width = val + "%";
 
-    const coordEl = document.getElementById("canvasCoordsIndicator");
-    if (coordEl) coordEl.textContent = `X: ${tplPlaceholdersState[activeBlockId].left}% | Y: ${tplPlaceholdersState[activeBlockId].top}% | W: ${val}%`;
+    updateCoordIndicator(tplPlaceholdersState[activeBlockId]);
+});
+
+// Height Slider (0 = Auto)
+document.getElementById("activeHeightRange").addEventListener("input", e => {
+    const val = Number(e.target.value);
+    document.getElementById("activeHeightLabel").textContent = val > 0 ? val + "%" : "Auto";
+    if (!tplPlaceholdersState[activeBlockId]) return;
+    tplPlaceholdersState[activeBlockId].height = val > 0 ? val : "auto";
+
+    const el = document.getElementById("ph-" + activeBlockId);
+    if (el) el.style.height = val > 0 ? (val + "%") : "auto";
+
+    updateCoordIndicator(tplPlaceholdersState[activeBlockId]);
 });
 
 // Review Mode Button
