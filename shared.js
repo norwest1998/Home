@@ -1,6 +1,7 @@
 const TOKEN_KEY = "SMMC_TOKEN";
 const PUBLIC_PAGES = ["login.html"];
-if (!PUBLIC_PAGES.some(p => location.pathname.endsWith(p)) && !localStorage.getItem(TOKEN_KEY)) {
+const OPEN_PAGES = ["captureResults.html"];
+if (!PUBLIC_PAGES.some(p => location.pathname.endsWith(p)) && !OPEN_PAGES.some(p => location.pathname.endsWith(p)) && !localStorage.getItem(TOKEN_KEY)) {
     location.replace("login.html?next=" + encodeURIComponent(location.pathname + location.search));
 }
 function logout() { localStorage.clear(); location.replace("login.html"); }

@@ -980,6 +980,8 @@ button{ font-family: inherit; }
   background:var(--glass-fill-hi); display:flex; align-items:center; justify-content:center;
   font-size:11px; font-weight:700; color:inherit;
 }
+.class-filter-btn.round{ border-radius:50%; }
+.class-filter-btn.round .cal-filter-icon{ border-radius:50%; }
 .class-roundel-all{ background: var(--glass-fill-hi); color: var(--foam); }
 .class-roundel-all svg{ width:12px; height:12px; }
 
@@ -1081,6 +1083,13 @@ body.practice .sub-header-bar{ background:rgba(90,30,10,0.75); color:var(--signa
 /* ============ EMBEDDED DATA ============ */
 const LOGO_DATA_URI = "/Home/images/logo/smmc-logo.png";
 const EMBLEM_IMAGE_URI = "/Home/images/classes/";
+// Events with no specific class: every active boat is eligible, with a class filter on the entries screen
+const OPEN_CLASSES = ['', 'ALL', 'ANY', 'OPEN', 'MIXED', 'SOCIAL', 'GENERAL', 'TWILIGHT'];
+const restStatus = ev => ev && ev.social ? 'No Score' : 'Not Started';
+function hasSession(){
+  try { const u = JSON.parse(localStorage.getItem('SMMC_USER') || 'null');
+        return !!localStorage.getItem(TOKEN_KEY) && !!u && u.exp > Date.now(); } catch(e){ return false; }
+}
 const CLB_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwvTsLbXwjZzJJj4BqKdG_QIea-iDnLVfPf0zx7doRZ2RwcIwmEzdm_C_Xxt7g6lo-J/exec";
 const CAL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxh7FmiPU34XJy6hnP-uR3AMfEuApD0fqBDs9fXnkRPYFKgQ-6gv8hapY1aOdeuLuO6ZA/exec";
 
@@ -1119,8 +1128,7 @@ async function getMembers(allowedClasses) {
     const ac = String(allowedClasses || 'ALL').trim();
     
     // Treat generic series names or blank classes as an "ALL classes" pass
-    const genericClasses = ["ALL", "ANY", "GENERAL", "TWILIGHT", "MIXED", "OPEN", ""];
-    const isAllClasses = genericClasses.includes(ac.toUpperCase());
+    const isAllClasses = OPEN_CLASSES.includes(ac.toUpperCase());
     
     const allowedArray = ac.split(',').map(c => c.trim().toLowerCase());
 
@@ -1152,8 +1160,7 @@ async function getGuests(eventId, className) {
     
     // Ensure generic event names don't overwrite a guest's specific class
     const ac = String(className || 'ALL').trim().toUpperCase();
-    const genericClasses = ["ALL", "ANY", "GENERAL", "TWILIGHT", "MIXED", "OPEN", ""];
-    const defaultClass = genericClasses.includes(ac) ? '' : className;
+    const defaultClass = OPEN_CLASSES.includes(ac) ? '' : className;
 
     GUESTS = rows
       .filter(g => String(g.EventID) === String(eventId))
@@ -1174,6 +1181,12 @@ async function getGuests(eventId, className) {
 
 function getRoster() {
   return [...MEMBERS, ...GUESTS];   // server already filters members by class
+}
+// roster after the entries-screen class filter (open events only)
+function visibleRoster() {
+  const r = getRoster(), c = state.entryClass;
+  return (state.event && state.event.open && c !== 'ALL')
+    ? r.filter(m => String(m.className || '').toLowerCase() === c.toLowerCase()) : r;
 }
 /* ======== HANDICAPS ======== */
 let REGATTAS = [];
@@ -1350,7 +1363,11 @@ async function getEvents(data) {
         
         // Extract values robustly ignoring case/spacing differences
         const sName = getVal(seriesConfig, ['seriesname', 'regattaname']) || e.seriesName || e.eventName || e.title || e.regattaType || 'Unknown Event';
-        const sClasses = getVal(seriesConfig, ['allowedclasses', 'class', 'boatclass']) || e.boatClass || e.className || e.class || e.allowedClasses || 'ALL';
+        // Social events carry no class: never inherit one from a loosely matched series row
+        const evClass = String(getVal(e, ['class', 'classname', 'boatclass']) || '').trim();
+        const isSocial = evClass.toLowerCase() === 'social' || String(getVal(e, ['eventtype', 'competition']) || '').trim().toLowerCase() === 'social';
+        const sClasses = isSocial ? 'Social'
+          : (getVal(seriesConfig, ['allowedclasses', 'class', 'boatclass']) || e.boatClass || e.className || e.class || e.allowedClasses || 'ALL');
         const sFormat = getVal(seriesConfig, ['formatid']) || getVal(e, ['formatid']) || '';
         const sHcap = getVal(seriesConfig, ['handicaptracking', 'handicaptype']) || e.handicapType || 'None';
 
@@ -1372,11 +1389,14 @@ async function getEvents(data) {
           seriesId: seriesId || getVal(seriesConfig, ['id', 'seriesid', 'regattaid']) || '',
           seriesName: sName,
           allowedClasses: sClasses,
+          open: isSocial || OPEN_CLASSES.includes(String(sClasses).trim().toUpperCase()),
+          social: isSocial,
+          sheetStatus: rawResults || '',
           formatId: sFormat,
           handicapType: sHcap,
           round: String(e.roundNum ?? e['Round no'] ?? e.round ?? ''),
           season: e.season || getVal(e, ['season']) || '',
-          status: (rawResults && rawResults !== 'Not Started') ? rawResults : 'Not Started'
+          status: (rawResults && rawResults !== 'Not Started' && rawResults !== 'No Score') ? rawResults : 'Not Started'
         };  
       });
     });
@@ -1392,13 +1412,14 @@ async function getEvents(data) {
 async function syncResultsStatus(){
   if (state.practice || !state.event) return;
   const ev = EVENTS.find(e => e.id === state.event.id);
-  if (!ev || !['Not Started','In Progress'].includes(ev.status)) return;   // never touch Processing/Processed
-  const want = state.races.length ? 'In Progress' : 'Not Started';
-  if (ev.status === want) return;
+  if (!ev || !['Not Started','In Progress'].includes(ev.status)) return;
+  const want = state.races.length ? 'In Progress' : restStatus(ev);
+  if ((ev.social ? (ev.sheetStatus || 'No Score') : ev.status) === want) return;
   try {
     const r = await gw({ action: 'setResults', hexKey: ev.id, results: want }, CAL_WEBAPP_URL);
     if (r && r.skipped) return;
-    ev.status = want;
+    ev.sheetStatus = want;
+    ev.status = want === 'No Score' ? 'Not Started' : want;
   } catch (e) { console.warn('Results status update failed', e); }
 }
     
@@ -1466,6 +1487,8 @@ let state = {
   longPressTarget: null,      // {boatId, mode:'draft'|'race', raceIdx} currently showing the code-change modal
   drag: null,                  // active drag-to-reorder session, see bindDragHandle
   selectedClass: 'ALL',
+  postFacebook: true,          // social events: also post results to Facebook
+  entryClass: 'ALL',           // class filter on the entries screen (open events)
   practice: false,             // true = practice mode: sample data, nothing saved to backend or sent
 };
 
@@ -1629,11 +1652,12 @@ function svgLock() { return `<i data-lucide="lock"></i>`; }
 function svgPencil() { return `<i data-lucide="pencil"></i>`; }
 function svgLayoutGrid() { return `<i data-lucide="layout-grid"></i>`; }
 function svgFlag(){ return `<i data-lucide="flag" width="16" height="16"></i>`; }
-const MIN_RACES = 4, MIN_COMPETITORS = 4;
+const minRaces = () => state.event && state.event.social ? 1 : 4;
+const minCompetitors = () => state.event && state.event.social ? 2 : 4;
 function saveBlockers(){
   const b = [];
-  if(state.races.length < MIN_RACES) b.push('races');
-  if(state.entries.length < MIN_COMPETITORS) b.push('competitors');
+  if(state.races.length < minRaces()) b.push('races');
+  if(state.entries.length < minCompetitors()) b.push('competitors');
   return b;
 }
 function svgFinishFlag(){
@@ -1827,9 +1851,19 @@ function renderEventSelect(){
 }
 
 /* ---------------- Screen: Competitor Select ---------------- */
+function renderEntryClassBar(){
+  const classes = [...new Set(getRoster().map(m => String(m.className || '').trim()).filter(Boolean))].sort();
+  return `<div class="class-filter-bar" style="margin-bottom:10px">
+    ${['ALL', ...classes].map(cls => `<button type="button" class="class-filter-btn round ${state.entryClass === cls ? 'active' : ''}"
+      data-entry-class="${escapeHTML(cls)}" title="${cls === 'ALL' ? 'All classes' : escapeHTML(cls)}">
+      ${cls === 'ALL' ? '<span>All</span>' : `<img class="cal-filter-icon" src="${EMBLEM_IMAGE_URI}${encodeURIComponent(emblemFile(cls))}.png" alt="${escapeHTML(cls)}">`}
+    </button>`).join('')}
+  </div>`;
+}
+
 function renderCompetitorSelect(){
   const ev = state.event;
-  const roster = getRoster().sort((a,b) => String(a.member ?? '').localeCompare(String(b.member ?? '')));
+  const roster = visibleRoster().sort((a,b) => String(a.member ?? '').localeCompare(String(b.member ?? '')));
   const allChecked = roster.length > 0 && roster.every(m => state.pendingSelection.has(String(m.id)));
 
   const rows = roster.map(m => {
@@ -1852,6 +1886,7 @@ function renderCompetitorSelect(){
       <div class="section-title">Regatta entries — ${escapeHTML(ev.regattaName)}</div>
       <div class="section-hint">Active members from the club roster. Tick everyone racing today. Entries stay editable until the first race is captured.</div>
        <button class="btn btn-ghost btn-block" style="margin-bottom:10px" data-add-guest="1">+ Add guest</button>
+      ${ev.open ? renderEntryClassBar() : ''}
       <div class="select-all-row">
         <span style="font-size:12.5px;color:var(--foam-dim)">${roster.length} active boats</span>
         <button data-select-all="1">${allChecked ? 'Clear all' : 'Select all'}</button>
@@ -2217,7 +2252,7 @@ function renderExportPanel() {
 
     ${isBlocked ? `
       <div class="section-hint" style="color:var(--signal);font-weight:600;margin-bottom:12px;">
-        Official scoring criteria not met: minimum ${blockers.join(' and ')} not achieved (requires ${MIN_RACES}+ races and ${MIN_COMPETITORS}+ competitors).
+        Official scoring criteria not met: minimum ${blockers.join(' and ')} not achieved (requires ${minRaces()}+ races and ${minCompetitors()}+ competitors).
       </div>
       
       <div style="display:flex; flex-direction:column; gap:10px;">
@@ -2240,8 +2275,12 @@ function renderExportPanel() {
         </div>
       </div>
     ` : `
-      <div class="section-hint">Downloads the full regatta record and dispatches it for official series scoring.</div>
-      <button class="btn btn-primary btn-block" data-download-json="1">${svgSend()} Send for Race Processing</button>
+      <div class="section-hint">${state.event && state.event.social
+        ? 'Saves the social event results to the Processed folder. No series scoring.'
+        : 'Downloads the full regatta record and dispatches it for official series scoring.'}</div>
+      ${state.event && state.event.social ? `<label class="section-hint" style="display:flex;gap:8px;align-items:center;margin:8px 0">
+        <input type="checkbox" data-post-fb="1" ${state.postFacebook ? 'checked' : ''}> Also post results to Facebook</label>` : ''}
+      <button class="btn btn-primary btn-block" data-download-json="1">${svgSend()} ${state.event && state.event.social ? 'Save Social Results' : 'Send for Race Processing'}</button>
     `}
   </div>
   `;
@@ -2306,9 +2345,9 @@ async function discardDraft() {
   if (!state.practice && ev) {
     try {
       // Revert calendar status
-      await gw({ action: 'setResults', hexKey: ev.id, results: 'Not Started' }, CAL_WEBAPP_URL);
+      await gw({ action: 'setResults', hexKey: ev.id, results: restStatus(ev) }, CAL_WEBAPP_URL);
       const cev = EVENTS.find(x => x.id === ev.id);
-      if (cev) cev.status = 'Not Started';
+      if (cev) { cev.status = 'Not Started'; cev.sheetStatus = restStatus(ev); }
 
       // Clear server lock/draft state
       await gw({ action: 'saveCapture', hexKey: ev.id, state: '', takeover: true }, CAL_WEBAPP_URL);
@@ -2361,6 +2400,11 @@ function closeMenu(){ state.menuOpen = false; render(); }
 async function selectEvent(id){
   const ev = EVENTS.find(e => e.id === id);
   if(!ev) return;
+  // Access is only checked once an event is chosen
+  if(!state.practice && !hasSession()){
+    location.href = 'login.html?next=' + encodeURIComponent(location.pathname + '?event=' + id);
+    return;
+  }
   
   const full = { 
     id: ev.id, 
@@ -2371,7 +2415,9 @@ async function selectEvent(id){
     season: ev.season,
     regattaName: ev.seriesName, 
     className: ev.allowedClasses, 
-    class: ev.allowedClasses, 
+    open: ev.open, 
+    social: ev.social, 
+    class: ev.allowedClasses,
     regattaType: ev.seriesName, 
     seriesId: ev.seriesId, 
     round: ev.round,
@@ -2406,6 +2452,7 @@ async function selectEvent(id){
     }catch(e){ console.error('sync load failed', e); }
   }
   state.event = full;
+  state.entryClass = 'ALL';
   if(saved){
     state.entries = saved.entries || [];
     state.races = saved.races || [];
@@ -2434,7 +2481,7 @@ function toggleMember(boatId){
 }
 
 function selectAllToggle(){
-  const roster = getRoster();
+  const roster = visibleRoster();
   const allChecked = roster.length > 0 && roster.every(m => state.pendingSelection.has(String(m.id)));
   if(allChecked) state.pendingSelection.clear();
   else roster.forEach(m => state.pendingSelection.add(String(m.id)));
@@ -2724,6 +2771,7 @@ function buildExportObject(){
     competitorCount: state.entries.length,
     entries: state.entries.map(e => ({ boatId: e.boatId, sailNo: e.sailNo, member: e.member, className: e.className })),
     raceReport: state.reportText || '',
+    ...(ev.social ? { eventType: 'Social', status: 'Processed', postFacebook: !!state.postFacebook } : {}),
     races: state.races.map(r => ({
       raceNumber: r.raceNumber,
       raceRO: r.raceRO || '',
@@ -2780,17 +2828,19 @@ async function saveAndSend(){
     // Push the file directly to the backend
     await gw({ 
       action: "uploadNew", 
-      folder: "upload",                                   // was folderKey
+      folder: ev.social ? "processed" : "upload",
+      ...(ev.social ? { description: "Social Event results Processed", postFacebook: !!state.postFacebook } : {}),
       name: filename,                                     // was filename
       id: id,                                             // was hexKey
       data: btoa(String.fromCharCode(...new Uint8Array(new TextEncoder().encode(json)))),     // Unicode-safe base64 encoding
       mimeType: "application/json"
     }, FILE_GATEWAY_URL);
     
-    // Upload saved – mark calendar event as Captured
+    // Upload saved – mark calendar event as Captured (social events are final: Processed)
+    const doneStatus = ev.social ? 'Processed' : 'Captured';
     try {
-      const r = await gw({ action: 'setResults', hexKey: ev.id, results: 'Captured' }, CAL_WEBAPP_URL);
-      if (!r || !r.skipped) { const cev = EVENTS.find(x => x.id === ev.id); if (cev) cev.status = 'Captured'; }
+      const r = await gw({ action: 'setResults', hexKey: ev.id, results: doneStatus }, CAL_WEBAPP_URL);
+      if (!r || !r.skipped) { const cev = EVENTS.find(x => x.id === ev.id); if (cev) cev.status = doneStatus; }
     } catch (err) { console.warn('Captured status update failed', err); }
     
     showToast('Results uploaded successfully');
@@ -2948,6 +2998,9 @@ function attachDynamicHandlers(){
   if(searchInput){
     searchInput.addEventListener('input', (e)=>{ state.eventSearch = e.target.value; render(); setTimeout(()=>{ const i=document.getElementById('eventSearchInput'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} },0); });
   }
+  document.querySelectorAll('[data-entry-class]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.entryClass = el.getAttribute('data-entry-class'); render(); });
+  });
   document.querySelectorAll('[data-toggle-member]').forEach(el=>{
     el.addEventListener('click', ()=> toggleMember(el.getAttribute('data-toggle-member')));
   });
@@ -3002,6 +3055,7 @@ function attachDynamicHandlers(){
     });
   });
   document.querySelectorAll('[data-close-overlay]').forEach(el=> el.addEventListener('click', closeOverlay));
+  document.querySelectorAll('[data-post-fb]').forEach(el => el.addEventListener('change', () => { state.postFacebook = el.checked; }));
   document.querySelectorAll('[data-save-report]').forEach(el=> el.addEventListener('click', saveReportText));
   document.querySelectorAll('[data-gen-report]').forEach(el=> el.addEventListener('click', generateAIReport));
   document.querySelectorAll('[data-download-json]').forEach(el => el.addEventListener('click', saveAndSend));
@@ -3046,7 +3100,7 @@ function resetViewState(){
   state.event = null; state.entries = []; state.races = []; state.draft = null; state.viewRaceIdx = null;
   state.reportText = ''; state.sent = false; state.pendingSelection = new Set();
   state.screen = 'select-event'; state.overlay = null; state.menuOpen = false;
-  state.selectedClass = 'ALL'; state.eventSearch = '';
+  state.selectedClass = 'ALL'; state.entryClass = 'ALL'; state.eventSearch = '';
 }
 
 function enterPractice(){
@@ -3080,8 +3134,9 @@ document.getElementById('app-header').innerHTML = headerHTML();
 document.getElementById('app-subheader').innerHTML = subHeaderHTML();
 
 (async () => {
-  await getRegattas();
+  if (hasSession()) await getRegattas();   // series config needs a session; browsing events does not
   const key = new URLSearchParams(location.search).get('event');
+  if (key && !hasSession()) { location.replace('login.html?next=' + encodeURIComponent(location.pathname + location.search)); return; }
   if (!key) { await getEvents(); render(); return; }
 
   history.replaceState(null, '', location.pathname);          // one-shot
