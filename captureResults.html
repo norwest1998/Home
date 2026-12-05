@@ -1862,7 +1862,7 @@ function renderEventSelect(){
 /* ---------------- Screen: Competitor Select ---------------- */
 function renderEntryClassBar(){
   const classes = [...new Set(getRoster().map(m => String(m.className || '').trim()).filter(Boolean))].sort();
-  return `<div class="class-filter-bar" style="margin-bottom:10px">
+  return `<div class="class-filter-bar" style="margin:0;flex:1;min-width:0">
     ${['ALL', ...classes].map(cls => `<button type="button" class="class-filter-btn round ${state.entryClass === cls ? 'active' : ''}"
       data-entry-class="${escapeHTML(cls)}" title="${cls === 'ALL' ? 'All classes' : escapeHTML(cls)}">
       ${cls === 'ALL' ? '<span>All</span>' : `<img class="cal-filter-icon" src="${EMBLEM_IMAGE_URI}${encodeURIComponent(emblemFile(cls))}.png" alt="${escapeHTML(cls)}" data-class="${escapeHTML(cls)}" onerror="pillEmblemFallback(this)">`}
@@ -1894,8 +1894,10 @@ function renderCompetitorSelect(){
     <div class="panel glass panel-pad">
       <div class="section-title">Regatta entries — ${escapeHTML(ev.regattaName)}</div>
       <div class="section-hint">Active members from the club roster. Tick everyone racing today. Entries stay editable until the first race is captured.</div>
-       <button class="btn btn-ghost btn-block" style="margin-bottom:10px" data-add-guest="1">+ Add guest</button>
-      ${ev.open ? renderEntryClassBar() : ''}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        ${ev.open ? renderEntryClassBar() : '<span></span>'}
+        <button class="btn btn-ghost btn-sm" style="border-radius:999px;flex:none;white-space:nowrap" data-add-guest="1">+ Guest</button>
+      </div>
       <div class="select-all-row">
         <span style="font-size:12.5px;color:var(--foam-dim)">${roster.length} active boats</span>
         <button data-select-all="1">${allChecked ? 'Clear all' : 'Select all'}</button>
