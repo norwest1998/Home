@@ -981,6 +981,7 @@ button{ font-family: inherit; }
   font-size:11px; font-weight:700; color:inherit;
 }
 .class-filter-btn.round{ border-radius:50%; }
+.pill-abbr{ font-size:11px; font-weight:700; color:#0b1f33; }
 .class-filter-btn.round .cal-filter-icon{ border-radius:50%; }
 .class-roundel-all{ background: var(--glass-fill-hi); color: var(--foam); }
 .class-roundel-all svg{ width:12px; height:12px; }
@@ -1455,6 +1456,14 @@ function classEmblemFallback(img){
   img.replaceWith(span);
 }
 
+function pillEmblemFallback(img){   // class with no emblem image: show its abbreviation in the pill
+  const cls = img.getAttribute('data-class') || '';
+  const span = document.createElement('span');
+  span.className = 'pill-abbr';
+  span.textContent = CLASS_ABBR[cls] || cls.slice(0, 3);
+  img.replaceWith(span);
+}
+
 function entryFor(boatId){ return state.entries.find(x => String(x.boatId) === String(boatId)); }
 function sailFor(boatId){ const e = entryFor(boatId); return e ? e.sailNo : '?'; }
 function sailChip(boatId, cls='p-sail'){
@@ -1856,7 +1865,7 @@ function renderEntryClassBar(){
   return `<div class="class-filter-bar" style="margin-bottom:10px">
     ${['ALL', ...classes].map(cls => `<button type="button" class="class-filter-btn round ${state.entryClass === cls ? 'active' : ''}"
       data-entry-class="${escapeHTML(cls)}" title="${cls === 'ALL' ? 'All classes' : escapeHTML(cls)}">
-      ${cls === 'ALL' ? '<span>All</span>' : `<img class="cal-filter-icon" src="${EMBLEM_IMAGE_URI}${encodeURIComponent(emblemFile(cls))}.png" alt="${escapeHTML(cls)}">`}
+      ${cls === 'ALL' ? '<span>All</span>' : `<img class="cal-filter-icon" src="${EMBLEM_IMAGE_URI}${encodeURIComponent(emblemFile(cls))}.png" alt="${escapeHTML(cls)}" data-class="${escapeHTML(cls)}" onerror="pillEmblemFallback(this)">`}
     </button>`).join('')}
   </div>`;
 }
