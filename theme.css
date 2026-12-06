@@ -127,8 +127,18 @@
   .nav-glass::after{ display:none; }
 
   .brand{ display:flex; align-items:center; gap:12px; text-decoration:none; }
-  .logo{ width:38px; height:38px; flex:none; border-radius:20%; object-fit:cover; border:1px solid var(--glass-border); }
-
+  .logo {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 50%;                        /* Round pill/circle */
+    background: #ffffff;                       /* Solid white background for contrast */
+    padding: 4px;                              /* Breathing room so edges aren't clipped */
+    object-fit: contain;                       /* Fits the entire logo without cropping */
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  
   .brand-text{ display:flex; flex-direction:column; line-height:1.05; }
   .brand-text strong{
     font-family:var(--font-display); font-size:17px; letter-spacing:0.01em; color:var(--foam);
@@ -745,17 +755,40 @@
   .tile-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: 1fr; /* Forces every row to be the exact same height */
     gap: 20px;
     margin-top: 16px;
   }
 
-  @media (max-width: 680px) { .tile-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 680px) {
+    .tile-grid {
+      grid-template-columns: 1fr;
+      grid-auto-rows: auto;
+    }
+  }
 
   .tile {
     padding: 24px;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    height: 100%;          /* Fills the full grid cell height */
+    min-height: 480px;     /* Adjust to your preferred uniform card height */
+    max-height: 560px;     /* Prevents tall modules from stretching the row */
+    overflow: hidden;
+  }
+
+  /* Ensures the inner panel stretches to fill the tile and scrolls internally */
+  .tile > .panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .tile .tab-content.active {
+    flex: 1;
+    overflow-y: auto;
   }
 
   .tile-title {
