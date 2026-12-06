@@ -127,9 +127,9 @@
   .nav-glass::after{ display:none; }
 
   .brand{ display:flex; align-items:center; gap:12px; text-decoration:none; }
-.brand img
+.logo{ width:38px; height:38px; flex:none; border-radius:20%; object-fit:cover; border:1px solid var(--glass-border); }
+
 .hero img[src*="smmc-logo.png"],
-.brand-logo 
 .hero-logo {
   width: 120px;
   height: 120px;
