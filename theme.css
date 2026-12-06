@@ -127,17 +127,6 @@
   .nav-glass::after{ display:none; }
 
   .brand{ display:flex; align-items:center; gap:12px; text-decoration:none; }
-  .logo {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    border-radius: 50%;                        /* Round pill/circle */
-    background: #ffffff;                       /* Solid white background for contrast */
-    padding: 4px;                              /* Breathing room so edges aren't clipped */
-    object-fit: contain;                       /* Fits the entire logo without cropping */
-    border: 2px solid rgba(255, 255, 255, 0.4);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  }
 
 .hero img[src*="smmc-logo.png"],
 .hero-logo {
