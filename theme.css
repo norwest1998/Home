@@ -1013,7 +1013,7 @@
   object-fit: contain;
   border-radius: 5px;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.15); /* Reduced from 0.85 */
+  background: rgba(236, 230, 230, 0.94); /* Reduced from 0.85 */
   padding: 3px;
   backdrop-filter: blur(4px);
 }
