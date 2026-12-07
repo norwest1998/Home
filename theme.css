@@ -155,7 +155,7 @@
     height: 120px;
     aspect-ratio: 1 / 1;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--glow);
     padding: 12px;
     object-fit: contain;
     object-position: center;
