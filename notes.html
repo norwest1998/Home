@@ -748,6 +748,21 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     }
     function fmtTime(v) { return fmtDate(v); }
     function noteId() { return Date.now().toString(36).toUpperCase(); }
+    function toInputDate(v) {
+        if (!v) return "";
+        if (v instanceof Date) {
+            const p = n => String(n).padStart(2, "0");
+            return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+        }
+        const s = String(v).trim();
+        if (/^\d{4}[-/]\d{2}[-/]\d{2}/.test(s)) {
+            return s.slice(0, 10).replace(/\//g, "-");
+        }
+        const d = new Date(s);
+        if (isNaN(d.getTime())) return "";
+        const p = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    }
 
     /* =========================================================
        LOAD ALL
@@ -900,7 +915,8 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         document.getElementById("modalStatus").className         = "modal-status";
         document.getElementById("modalStatus").textContent       = "";
         if (isNew) {
-            document.getElementById("fDate").value = fmtDate(new Date());
+            // Current date for new notes
+            document.getElementById("fDate").value = toInputDate(new Date());
             document.getElementById("fTopic").value     = "";
             document.getElementById("fSubTopic").value  = "";
             document.getElementById("fNote").value      = "";
@@ -913,7 +929,9 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         } else {
             const n = notes.find(n => gv(n,"NoteID") === nid);
             if (!n) return;
-            document.getElementById("fDate").value = fmtDate(gv(n,"CreatedAt") || gv(n,"Date"));
+            // Existing creation date (or Date column fallback)
+            const created = gv(n,"CreatedAt") || gv(n,"Date");
+            document.getElementById("fDate").value = toInputDate(created) || toInputDate(new Date());
             document.getElementById("fTopic").value       = gv(n,"Topic");
             document.getElementById("fSubTopic").value    = gv(n,"SubTopic","Sub Topic");
             document.getElementById("fNote").value        = gv(n,"Note");
@@ -924,6 +942,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                     : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
             document.getElementById("fPubDays").value = gv(n,"PublishDays");
             document.getElementById("fLinks").value   = gv(n,"Links");
+
             const ci = gv(n,"CopyIn","Copy In");
             copyInEmails = ci ? ci.split(",").map(s=>s.trim()).filter(Boolean) : [];
             actionRows = actions.filter(a => gv(a,"NoteID") === nid).map(a => ({
@@ -1458,7 +1477,12 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
        TOPIC MODAL
        ========================================================= */
     function openTopicModal() { document.getElementById("topicModal").classList.add("open"); renderTopicList(); }
-    function closeTopicModal() { document.getElementById("topicModal").classList.remove("open"); }
+    function closeTopicModal() {
+        document.getElementById("topicModal").classList.remove("open");
+        document.getElementById("newTopicInput").value = "";
+        const ts = document.getElementById("topicStatus");
+        if (ts) { ts.textContent = ""; ts.className = "modal-status"; }
+    }
 
     function renderTopicList() {
         const topicNames = topics.map(t => t["Topic"] || "").filter(Boolean).sort();
@@ -1475,15 +1499,20 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         if (!v) return;
         btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`;
         try {
-            await appendSheet(DOMAIN.notes, "Topics", { TopicID: noteId(), Topic: v});
+            await appendSheet(DOMAIN.notes, "Topics", { TopicID: noteId(), Topic: v });
             inp.value = "";
             await loadAll();
+            // Populate the new topic into the Note modal dropdown
+            document.getElementById("fTopic").value = v;
+            // Close the topic modal
+            closeTopicModal();
             AuditLog.load();
-            renderTopicList();
-            ts.textContent = `"${v}" added.`; ts.className = "modal-status visible success";
         } catch(e) {
             ts.textContent = "Error: " + e.message; ts.className = "modal-status visible error";
-        } finally { btn.disabled = false; btn.textContent = "Add"; }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Add";
+        }
     }
 
     document.querySelectorAll(".export-note").forEach(btn =>
