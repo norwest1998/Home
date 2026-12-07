@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMMC capture prototype</title>
+<style>
+:root{--deep:#071b2c;--mid:#0f3550;--foam:#eaf6f6;--signal:#ff6a3d;--glow:#5eead4}
+*{box-sizing:border-box}body{margin:0;background:var(--deep);color:var(--foam);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:12px}
+button,input,select{font:inherit;color:var(--foam);background:var(--mid);border:1px solid #ffffff30;border-radius:10px;padding:10px 14px;margin:3px}
+button{cursor:pointer}button.go{background:var(--signal);color:var(--deep);font-weight:700}button.on{border-color:var(--glow);color:var(--glow)}
+.row{display:block;width:100%;text-align:left}.note{color:var(--glow)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #ffffff25;text-align:left;white-space:nowrap}
+</style>
+</head>
+<body>
+<main id="app">Connecting…</main>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+const {initializeApp}=await import(V+'app.js');
+const {getAuth,signInAnonymously}=await import(V+'auth.js');
+const F=await import(V+'firestore.js');
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyB3s6UYySXsv6bfftLjBhiJCEfwgWErZKU",
+  authDomain: "smmc-admin-management.firebaseapp.com",
+  projectId: "smmc-admin-management",
+  storageBucket: "smmc-admin-management.firebasestorage.app",
+  messagingSenderId: "155764552210",
+  appId: "1:155764552210:web:657eb60af1fca8e75f1ecb",
+  measurementId: "G-9TNVMCG98B"
+};
+
+const MEMBERS=['Alex','Bella','Chris','Dana','Evan','Fran'];
+const app=initializeApp(firebaseConfig);
+const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+const {user}=await signInAnonymously(getAuth(app));
+
+let me=null,events=[],ev=null,races=[],others=[],pend=new Set(),draft=null,mode='finish',view=null,subs=[],waiting=false;
+const $=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ref=(...p)=>F.doc(db,...p);
+const btn=(act,label,arg='',cls='')=>`<button class="${cls}" data-act="${act}" data-arg="${esc(arg)}">${esc(label)}</button>`;
+const fail=e=>alert('Not saved: '+(e.code||e.message));
+const full=()=>me.role==='coord'||ev.social;
+const live=()=>ev.status==='In Progress';
+const open=()=>['Not Started','In Progress'].includes(ev.status);
+const competing=()=>(ev.names||[]).includes(me.name);
+const canRace=()=>live()&&(full()||competing());
+const rid=n=>'r'+String(n).padStart(3,'0');
+const dkey=()=>'proto_draft_'+ev.id;
+const keep=()=>draft?localStorage.setItem(dkey(),JSON.stringify(draft)):localStorage.removeItem(dkey());
+
+const profile=await F.getDoc(ref('users',user.uid));
+me=profile.exists()?profile.data():null;
+if(me) listen(); else render();
+
+function listen(){
+  F.onSnapshot(F.collection(db,'events'),s=>{
+    events=s.docs.map(d=>({id:d.id,...d.data()}));
+    if(ev) ev=events.find(e=>e.id===ev.id)||null;
+    render();
+  },fail);
+}
+
+function openEvent(id){
+  ev=events.find(e=>e.id===id); draft=JSON.parse(localStorage.getItem('proto_draft_'+id)||'null');
+  pend=new Set(ev.names||[]); view=null; races=[];
+  subs=[
+    F.onSnapshot(F.collection(db,'events',id,'races'),{includeMetadataChanges:true},s=>{
+      races=s.docs.map(d=>d.data()).sort((a,b)=>a.n-b.n);
+      waiting=s.metadata.hasPendingWrites; render();
+    },fail),
+    F.onSnapshot(F.collection(db,'events',id,'presence'),s=>{
+      others=s.docs.filter(d=>d.id!==user.uid).map(d=>d.data()); render();
+    },fail)
+  ];
+  render();
+}
+const presence=n=>F.setDoc(ref('events',ev.id,'presence',user.uid),{name:me.name,n,at:Date.now()}).catch(()=>{});
+const setStatus=status=>F.updateDoc(ref('events',ev.id),{status}).catch(fail);   // not awaited: works offline
+
+function standings(){
+  const N=ev.names.length;
+  return ev.names.map(name=>{
+    const s=races.map(r=>{
+      const i=r.finish.indexOf(name);
+      if(i>=0) return {p:i+1,t:i+1};
+      for(const c of ['dns','dnf']) if(r[c].includes(name)) return {p:N+1,t:c.toUpperCase()};
+      return {p:null,t:r.ro.includes(name)?'RO':'BYE'};
+    });
+    const pts=s.filter(x=>x.p!==null).map(x=>x.p).sort((a,b)=>b-a);
+    const drops=pts.length<4?0:1+Math.floor(pts.length/8);
+    return {name,s,net:pts.slice(drops).reduce((a,b)=>a+b,0),sailed:pts.length};
+  }).sort((a,b)=>(!a.sailed)-(!b.sailed)||a.net-b.net);   // tie-breaks not ported
+}
+
+function render(){
+  if(!me){
+    $.innerHTML=`<h2>Who are you?</h2><select id="nm">${MEMBERS.map(m=>`<option>${m}</option>`).join('')}</select>
+      <select id="rl"><option value="viewer">Member</option><option value="coord">Coordinator</option></select>${btn('join','Continue','','go')}`;
+    return;
+  }
+  const head=`<p>${esc(me.name)}, ${me.role==='coord'?'Coordinator':'Member'}${navigator.onLine?'':' (offline)'}</p>`;
+  if(!ev){
+    $.innerHTML=head+'<h2>Events</h2>'+events.map(e=>btn('open',`${e.title}: ${e.status}`,e.id,'row')).join('')
+      +(me.role==='coord'?btn('seed','Add sample events'):'');
+    return;
+  }
+  let h=head+btn('back','All events')+`<h2>${esc(ev.title)}</h2><p>${ev.status}</p>`;
+  if(waiting) h+='<p class="note">Not yet sent. Keep this page open until you have signal.</p>';
+  others.filter(o=>o.n&&Date.now()-o.at<180000).forEach(o=>h+=`<p class="note">${esc(o.name)} is recording race ${o.n}</p>`);
+
+  if(view==='entries'||(ev.status==='Not Started'&&full())){
+    const names=[...new Set([...MEMBERS,...pend])];
+    h+='<h3>Competitors</h3>'+names.map(n=>btn('pick',n,n,pend.has(n)?'on':'')).join('')
+      +'<p>'+btn('guest','Add guest')+btn('start',live()?'Save entries':'Start event','','go')+'</p>';
+  } else if(ev.status==='Not Started'){
+    h+='<p>Waiting for a Coordinator to start this event.</p>';
+  } else {
+    if(draft&&canRace()){
+      const used=[...draft.finish,...draft.dns,...draft.dnf,...draft.ro];
+      h+=`<h3>Race ${draft.n}</h3><p>`+['finish','dns','dnf','ro'].map(m=>btn('mode',m==='finish'?'Finish':m.toUpperCase(),m,mode===m?'on':'')).join('')+'</p>';
+      h+=ev.names.filter(n=>!used.includes(n)).map(n=>btn('place',n,n,'row')).join('');
+      h+='<p>Tap a placed boat to remove it.</p>'+draft.finish.map((n,i)=>btn('unplace',`${i+1}. ${n}`,n,'row on')).join('');
+      ['dns','dnf','ro'].forEach(c=>h+=draft[c].map(n=>btn('unplace',`${c.toUpperCase()}: ${n}`,n,'on')).join(''));
+      h+='<p>'+btn('complete','Complete race','','go')+btn('cancel','Cancel')+'</p>';
+    } else if(canRace()) h+=btn('record',`Record race ${races.length+1}`,races.length+1,'go');
+    else if(live()) h+='<p>Only listed competitors can record this event.</p>';
+
+    h+='<h3>Standings</h3><div class="wrap"><table><tr><th>Name</th><th>Net</th>'+races.map(r=>`<th>R${r.n}</th>`).join('')+'</tr>'
+      +standings().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.sailed?x.net:'-'}</td>${x.s.map(c=>`<td>${c.t}</td>`).join('')}</tr>`).join('')+'</table></div>';
+    if(canRace()&&races.length) h+='<p>Correct: '+races.map(r=>btn('record','Race '+r.n,r.n)).join('')+'</p>';
+    if(full()&&live()) h+='<p>'+btn('entries','Edit entries')+btn('dellast','Delete last race')+btn('send','Finish and send','','go')
+      +btn('abandon','Abandon')+btn('discard','Discard')+'</p>';
+  }
+  if(!open()) h+=btn('export','Download results')+(me.role==='coord'?btn('reopen','Reopen'):'');
+  $.innerHTML=h;
+}
+
+function exportJSON(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({eventID:ev.id,regattaName:ev.title,entries:ev.names,races,
+    raceReport:ev.report||''},null,2)],{type:'application/json'}));
+  a.download=ev.title+'.json'; a.click();
+}
+
+async function saveRace(){
+  const d=draft, cur=races.find(r=>r.n===d.n), curV=cur?cur.v:0;
+  if(d.finish.length+d.dns.length+d.dnf.length+d.ro.length<ev.names.length) return alert('Place or code every boat first.');
+  if(curV!==d.baseV && !confirm(`Race ${d.n} was saved by ${cur?cur.by:'someone else'}.\nOK: replace with yours. Cancel: keep saved.`)){
+    draft=null; keep(); presence(0); return render();
+  }
+  const data={n:d.n,finish:d.finish,dns:d.dns,dnf:d.dnf,ro:d.ro,v:curV+1,by:me.name,at:Date.now()};
+  const eid=ev.id;
+  draft=null; keep(); presence(0); render();
+  F.setDoc(ref('events',eid,'races',rid(d.n)),data).catch(()=>{       // rules reject a stale version
+    localStorage.setItem('proto_draft_'+eid,JSON.stringify(d));
+    alert(`Race ${d.n} was not accepted. Your order is kept; reopen the event to compare.`);
+  });
+}
+
+const acts={
+  async join(){
+    me={name:document.getElementById('nm').value,role:document.getElementById('rl').value};
+    await F.setDoc(ref('users',user.uid),me); listen();
+  },
+  seed(){
+    [['twilight','Twilight Series',false],['social','Social sail',true]].forEach(([id,title,social])=>
+      F.setDoc(ref('events',id+'-'+Date.now()),{title,social,status:'Not Started',names:[]}).catch(fail));
+  },
+  open:openEvent,
+  back(){ presence(0); subs.forEach(u=>u()); ev=null; draft=null; view=null; render(); },
+  pick(n){ pend.has(n)?pend.delete(n):pend.add(n); render(); },
+  guest(){ const n=(prompt('Guest name')||'').trim(); if(n) pend.add(n); render(); },
+  start(){
+    if(pend.size<(ev.social?2:4)) return alert(`Select at least ${ev.social?2:4} competitors.`);
+    const names=[...pend];
+    if(races.some(r=>[...r.finish,...r.dns,...r.dnf,...r.ro].some(n=>!names.includes(n)))) return alert('A removed competitor already has results.');
+    view=null; F.updateDoc(ref('events',ev.id),{names,status:'In Progress'}).catch(fail);
+  },
+  entries(){ view='entries'; pend=new Set(ev.names); render(); },
+  record(n){
+    n=Number(n); const r=races.find(x=>x.n===n);
+    if(draft&&!confirm('Discard the race you are recording?')) return;
+    draft={n,baseV:r?r.v:0,finish:[...(r?.finish||[])],dns:[...(r?.dns||[])],dnf:[...(r?.dnf||[])],ro:[...(r?.ro||[])]};
+    mode='finish'; keep(); presence(n); render();
+  },
+  mode(m){ mode=m; render(); },
+  place(n){ draft[mode].push(n); keep(); presence(draft.n); render(); },
+  unplace(n){ ['finish','dns','dnf','ro'].forEach(c=>draft[c]=draft[c].filter(x=>x!==n)); keep(); render(); },
+  complete:saveRace,
+  cancel(){ draft=null; keep(); presence(0); render(); },
+  dellast(){ const r=races.at(-1); if(r&&confirm('Delete race '+r.n+'?')) F.deleteDoc(ref('events',ev.id,'races',rid(r.n))).catch(fail); },
+  send(){
+    if(!navigator.onLine||waiting) return alert('Wait until everything has synced.');
+    const minR=ev.social?1:4;
+    if(races.length<minR) return alert(`At least ${minR} race(s) needed.`);
+    const report=prompt('Race report (optional)')??null;
+    if(report===null) return;
+    F.updateDoc(ref('events',ev.id),{report,status:ev.social?'Processed':'Captured'}).then(()=>{ draft=null; keep(); }).catch(fail);
+  },
+  abandon(){ if(confirm('Abandon this event?')) setStatus('Abandoned'); },
+  discard(){
+    if(!confirm('Delete all races and entries?')) return;
+    const b=F.writeBatch(db);
+    races.forEach(r=>b.delete(ref('events',ev.id,'races',rid(r.n))));
+    b.update(ref('events',ev.id),{names:[],status:'Not Started'});
+    b.commit().catch(fail); draft=null; keep(); pend=new Set();
+  },
+  export:exportJSON,
+  reopen(){ setStatus('In Progress'); }
+};
+$.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(b) acts[b.dataset.act](b.dataset.arg); });
+addEventListener('online',render); addEventListener('offline',render);
+</script>
+</body>
+</html>
