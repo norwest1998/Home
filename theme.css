@@ -139,8 +139,8 @@
 
   /* 2. Navbar SMMC Logo ONLY (scoped to .brand so Boat Register rows aren't affected) */
   .brand .logo {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     background: #ffffff;
     padding: 4px;
