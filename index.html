@@ -2148,7 +2148,26 @@
         showError(document.querySelector('.calendar-grid'), 'Unable to load calendar. Please try again later.'); });
     }
 
+    // Live Results button: driven by the Firestore live capture (instant, updates while the page is open).
+    // Falls back to the calendar's Results column if the live feed cannot be reached.
     async function checkLiveResults() {
+      const btn = document.getElementById("btn-live-results");
+      if (!btn) return;
+      try {
+        await LiveResults.watch(list => {
+          const live = list.filter(e => !e.final);
+          if (!live.length) { btn.style.display = "none"; return; }
+          btn.style.display = "inline-flex";
+          btn.href = live.length === 1 ? `liveResults.html?event=${encodeURIComponent(live[0].id)}` : "liveResults.html";
+          btn.title = "Live: " + live.map(e => e.view.title).filter(Boolean).join(", ");
+        }, () => checkLiveResultsFromSheet());
+      } catch (e) {
+        console.warn("Live feed unavailable, using the calendar:", e);
+        checkLiveResultsFromSheet();
+      }
+    }
+
+    async function checkLiveResultsFromSheet() {
       try {
         let liveEvent = null;
 
