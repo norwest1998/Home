@@ -1336,14 +1336,8 @@
 
       <li class="nav-item">
         <span class="nav-link">Race Results ▾</span>
-        <ul class="dropdown-menu glass">
+        <ul class="dropdown-menu glass" id="raceResultsDropdown">
           <li><a href="https://norwest1998.github.io/Home/captureResults.html" target="_blank" rel="noopener noreferrer">Add Race Result</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('iom')">IOM Standings</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('df95')">DF95 S Standings</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('df95h')">DF95 H Standings</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('df65')">DF65 Standings</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('soling')">Soling Standings</a></li>
-          <li><a href="#race-results-hub" onclick="return selectClass('gh')">GH Standings</a></li>
         </ul>
       </li>
       
@@ -1390,7 +1384,7 @@
 
       </div>
       <div class="binnacle-wrap">
-        <img class="hero-logo"
+        <img 
           src="/Home/images/logo/smmc-logo.png"
           alt="Sydney Maritime Modellers Club"
           style="width:100%;max-width:340px;height:auto;display:block;margin:0 auto;"
@@ -2026,7 +2020,7 @@
       if (!dropdown) return;
       
       const baseHTML = `<li><a href="https://norwest1998.github.io/Home/captureResults.html" target="_blank" rel="noopener noreferrer">Add Race Result</a></li>`;
-      const list = EventFilters.withResults();
+      const list = EventFilters.all();
       if (!list.length) {
         dropdown.innerHTML = baseHTML + `<li><span class="nav-link" style="color:var(--signal); cursor:default;">No Standings Available</span></li>`;
         return;
@@ -2051,7 +2045,7 @@
       }
       renderNavResultsDropdown();
       setLatestEmblem();
-      const list = EventFilters.withResults();
+      const list = EventFilters.withResults().length ? EventFilters.withResults() : EventFilters.all();
       if (list.length && (!activeClass || !EventFilters.get(activeClass))) activeClass = list[0].key;
     }
 
@@ -2148,26 +2142,7 @@
         showError(document.querySelector('.calendar-grid'), 'Unable to load calendar. Please try again later.'); });
     }
 
-    // Live Results button: driven by the Firestore live capture (instant, updates while the page is open).
-    // Falls back to the calendar's Results column if the live feed cannot be reached.
     async function checkLiveResults() {
-      const btn = document.getElementById("btn-live-results");
-      if (!btn) return;
-      try {
-        await LiveResults.watch(list => {
-          const live = list.filter(e => !e.final);
-          if (!live.length) { btn.style.display = "none"; return; }
-          btn.style.display = "inline-flex";
-          btn.href = live.length === 1 ? `liveResults.html?event=${encodeURIComponent(live[0].id)}` : "liveResults.html";
-          btn.title = "Live: " + live.map(e => e.view.title).filter(Boolean).join(", ");
-        }, () => checkLiveResultsFromSheet());
-      } catch (e) {
-        console.warn("Live feed unavailable, using the calendar:", e);
-        checkLiveResultsFromSheet();
-      }
-    }
-
-    async function checkLiveResultsFromSheet() {
       try {
         let liveEvent = null;
 
@@ -2553,6 +2528,14 @@
 
       const cls = EventFilters.get(activeClass);
       let sheet;
+      if (!cls.spreadsheetId) {
+        document.getElementById('tableHead').innerHTML = '';
+        document.getElementById('sheetMeta').textContent = '';
+        document.getElementById('tableBody').innerHTML =
+          '<tr><td colspan="100%"><div class="empty-state">No standings published for this series yet</div></td></tr>';
+        statusEl.textContent = `${cls.name} • no scoresheet configured`;
+        return;
+      }
       try{
         const sheets = await getSheetsForClass(activeClass);
         sheet = sheets[activeSheetIndex];
@@ -2588,7 +2571,7 @@
       container.className = 'class-select-wrap';
       container.innerHTML = `
         <select class="class-select" id="classSelector">
-          ${EventFilters.withResults().map(s => `<option value="${s.key}" ${s.key === activeClass ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+          ${EventFilters.all().map(s => `<option value="${s.key}" ${s.key === activeClass ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
         </select>
       `;
       
@@ -4522,7 +4505,7 @@ function openMemberDrawer(m) {
       await loadSeriesConfig();
 
       // Initialize Championship Standings engine only if sheets exist
-      if (EventFilters.withResults().length > 0) {
+      if (EventFilters.all().length > 0) {
         renderClassTabs();
         updateClassInsignia(activeClass);
         await renderRoundTabs();
