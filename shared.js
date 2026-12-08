@@ -294,6 +294,19 @@ async function fetchDriveFile(fileId) {
     return (await gwGet({ action: "readFile", file: fileId, fileId: fileId }, FILE_GATEWAY_URL)).content || null;
 }
 
+// Race results entry: the boats a series allows (the SAME roster the results validator applies) and a pre-send check.
+// Both go through the File Gateway to the Race Results web app, so the capture pages hold no eligibility rules of their own.
+async function loadEligibleBoats(seriesId, eventID) {
+    const r = await gw({ action: "getEligibleBoats", seriesId: seriesId, eventID: eventID }, FILE_GATEWAY_URL);
+    if (!r || !Array.isArray(r.boats)) throw new Error("Eligible boats unavailable");
+    return r;   // { series:{id,name,rosterMode,allowedClasses,entryType}, season, generatedAt, boats:[{boatId,sailNo,member,className,hull,handicap,ghHcap,isGuest,homeClub}] }
+}
+
+async function validateResultsViaGateway(rawData) {
+    const r = await gw({ action: "validateResults", rawData: rawData }, FILE_GATEWAY_URL);
+    return { ok: !!r.ok, errors: r.errors || [] };   // throws if the validation service cannot be reached
+}
+
 async function triggerResultsProcessing() {
     return (await gwGet({ action: "triggerResults"}, RESULT_PROCESSOR_URL));
 }

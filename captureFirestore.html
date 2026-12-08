@@ -1197,6 +1197,30 @@ async function getGuests(eventId, className) {
   }
 }
 
+/* ======== ELIGIBLE BOATS (server roster) ======== */
+// The Race Results web app is the single definition of who may enter a series (Series.RosterMode + this event's guests).
+// For series events its list replaces the class filter above, so the picker only offers boats that will pass validation.
+// If the service cannot be reached the club roster is kept and saveAndSend still validates before anything is uploaded.
+let ELIGIBLE = null;   // Set of boatIds the server accepts for this event, or null when it could not be checked
+async function applyEligibleBoats(ev){
+  ELIGIBLE = null;
+  if(state.practice || ev.social || !ev.seriesId) return;
+  try{
+    const r = await loadEligibleBoats(ev.seriesId, ev.id);
+    MEMBERS = r.boats.filter(b => !b.isGuest).map(b => ({
+      id: b.boatId, boat: b.boatId, member: b.member, sailNo: b.sailNo, className: b.className, hull: b.hull || 'white',
+      homeClub: b.homeClub || 'SMMC', Handicap: b.handicap, 'GH HCap': b.ghHcap }));
+    GUESTS = r.boats.filter(b => b.isGuest).map(b => ({
+      id: b.boatId, member: b.member, sailNo: b.sailNo, className: b.className, hull: b.hull || 'white',
+      homeClub: b.homeClub || 'Guest Club', isGuest: true }));
+    ELIGIBLE = new Set(r.boats.map(b => String(b.boatId)));
+  }catch(e){
+    console.error('Eligible boats unavailable - using the club roster:', e);
+    showToast('Could not confirm eligible boats – entries are checked when you send');
+  }
+}
+const ineligibleEntries = () => ELIGIBLE ? state.entries.filter(e => !ELIGIBLE.has(String(e.boatId))) : [];
+
 function getRoster() {
   return [...MEMBERS, ...GUESTS];   // server already filters members by class
 }
@@ -2075,13 +2099,13 @@ function renderCompetitorSelect(){
   return `
     <div class="panel glass panel-pad">
       <div class="section-title">Regatta entries — ${escapeHTML(ev.regattaName)}</div>
-      <div class="section-hint">Active members from the club roster. Tick everyone racing today. Entries stay editable until the first race is captured.</div>
+      <div class="section-hint">${ELIGIBLE ? 'Boats eligible for this series (members and registered guests).' : 'Active members from the club roster.'} Tick everyone racing today. Entries stay editable until the first race is captured.</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
         ${ev.open ? renderEntryClassBar() : '<span></span>'}
         <button class="btn btn-ghost btn-sm" style="border-radius:999px;flex:none;white-space:nowrap" data-add-guest="1">+ Guest</button>
       </div>
       <div class="select-all-row">
-        <span style="font-size:12.5px;color:var(--foam-dim)">${roster.length} active boats</span>
+        <span style="font-size:12.5px;color:var(--foam-dim)">${roster.length} ${ELIGIBLE ? 'eligible' : 'active'} boats</span>
         <button data-select-all="1">${allChecked ? 'Clear all' : 'Select all'}</button>
       </div>
       ${rows || `<div class="empty-note">No active members found for this class.</div>`}
@@ -2635,6 +2659,7 @@ async function selectEvent(id){
   try {
         await Promise.all([getMembers(full.className), getGuests(full.id, full.className), getFormats(), getSeriesHcaps(full)]);
   } catch (e) { console.error(e); }
+  await applyEligibleBoats(full);
 
   full.hcapRule = findHcapRule(full);
   if(full.hcapRule){
@@ -2664,6 +2689,7 @@ async function selectEvent(id){
     state.reportText = saved.reportText || '';
     state.pendingSelection = new Set(state.entries.map(e=>e.boatId));
     state.sent = saved.sent || false;
+    { const bad = ineligibleEntries(); if(bad.length) setTimeout(() => showToast('Not eligible for this series: ' + bad.map(x => x.member + ' (boat ' + x.boatId + ')').join(', ')), 800); }
   } else {
     state.entries = [];
     state.races = [];
@@ -3023,6 +3049,17 @@ async function saveAndSend(){
     try { await fsSetStatus('Closing'); } catch (e) { console.warn('live status', e); }   // competitors can no longer save races
     const data = buildExportObject();
     const json = JSON.stringify(data, null, 2);
+
+    // Check with the processor's own validator first: a file it would reject never reaches the upload folder
+    if (!ev.social) {
+      try {
+        const v = await validateResultsViaGateway(data);
+        if (!v.ok) {
+          alert('These results cannot be sent yet:\n\n• ' + v.errors.join('\n• ') + '\n\nCorrect them (entries can only be changed before the first race) or ask an admin.');
+          return;
+        }
+      } catch (err) { console.warn('Pre-send validation unavailable:', err); showToast('Could not pre-check the results – sending anyway'); }
+    }
     
     const ev = state.event;
     const dateStr = ev.regattaDate || ev.date;
