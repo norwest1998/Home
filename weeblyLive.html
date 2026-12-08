@@ -6,8 +6,9 @@
 <title>SMMC live and latest results</title>
 <!--
   Weebly: Embed Code element > Edit Custom HTML:
-  <iframe src="https://norwest1998.github.io/Home/weeblyLive.html" title="Live race results"
-          style="width:100%; height:720px; border:0;" loading="lazy"></iframe>
+  <iframe id="smmcLive" src="https://norwest1998.github.io/Home/weeblyLive.html" title="Live race results"
+          style="width:100%; height:400px; border:0;" scrolling="no"></iframe>
+  <script>window.addEventListener("message",function(e){if(e.origin==="https://norwest1998.github.io"&&e.data&&e.data.smmcLiveHeight){document.getElementById("smmcLive").style.height=e.data.smmcLiveHeight+"px";}});</script>
 -->
 <style>
 :root{--navy:#0b2a43;--ink:#16222e;--mute:#5b6b7a;--line:#dde5ec;--wash:#f4f8fb;--live:#e8541f;--ok:#14806e;--bg:#ffffff}
@@ -93,7 +94,7 @@ function card(d){
 }
 
 const HOME_DATA_API = "https://script.google.com/macros/s/AKfycbzGgNMh8KNWYquGuOoGvmrasDR5npiPoNXTouuzVeY9sRwrhDo29BVDbWGrh_FfgoieXQ/exec";
-let liveDocs = null, latest = null;      // null = not loaded yet
+let liveDocs = null, latest = null, latestErr = '';      // null = not loaded yet
 
 const ord = n => { n = Number(n); const s = ['th','st','nd','rd'], v = n % 100; return s[(v - 20) % 10] || s[v] || s[0]; };
 
@@ -118,12 +119,16 @@ function render(){
   app.className = live && lat ? 'split' : '';                             // two panels only when both exist
   app.innerHTML = (live ? `<div class="col">${live}</div>` : '') + (lat ? `<div class="col">${lat}</div>` : '') ||
     '<div class="empty"><strong>No racing at the moment</strong><br>Results appear here as soon as a race is recorded.</div>';
-  foot.textContent = live ? 'Live results update automatically' : '';
+  foot.textContent = (live ? 'Live results update automatically. ' : '') + (lat ? '' : latestErr ? 'Latest results unavailable (' + latestErr + ')' : '');
 }
 
 async function loadLatest(){
-  try { const r = await fetch(HOME_DATA_API + '?action=bootstrap&_t=' + Date.now(), { cache: 'no-store' }); latest = (await r.json()).latestResults || null; }
-  catch(e){ console.warn(e); latest = latest || { ok: false }; }
+  try {
+    const r = await fetch(HOME_DATA_API + '?action=bootstrap&_t=' + Date.now(), { cache: 'no-store' });
+    const d = JSON.parse(await r.text());
+    if (d.error) throw new Error(d.error);
+    latest = d.latestResults || { ok: false }; latestErr = latest.ok ? '' : 'no results in the feed';
+  } catch(e){ console.warn(e); latest = latest || { ok: false }; latestErr = String(e.message || e).slice(0, 80); }
   render();
 }
 loadLatest(); setInterval(loadLatest, 10 * 60e3);
@@ -133,6 +138,15 @@ try {
   firebase.firestore().collection('events').where('status', 'in', ['In Progress', 'Closing', 'Closed'])
     .onSnapshot(s => { liveDocs = s.docs; render(); }, err => { console.warn(err); liveDocs = []; render(); });
 } catch(e){ console.warn(e); liveDocs = []; render(); }
+
+// Tell the Weebly page how tall the content is so the iframe can fit it
+let lastH = 0;
+function postHeight(){
+  const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+  if (h && h !== lastH && parent !== window) { lastH = h; parent.postMessage({ smmcLiveHeight: h }, '*'); }
+}
+new ResizeObserver(postHeight).observe(document.body);
+addEventListener('load', postHeight);
 </script>
 </body>
 </html>
