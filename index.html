@@ -2260,12 +2260,15 @@
         return;
       }
       
-      // Event Name 
-      const eventName = data.event.eventName || 
-        [data.event.className || data.event.boatClass, data.event.regattaType].filter(Boolean).join(' ') || 
-        data.event.championship;
+      // Header: Round Number • Series Name • Date
+      const ev = data.event;
+      const seriesName = ev.seriesName ||
+        (EventFilters.get(ev.seriesId) || {}).name ||
+        ev.eventName ||
+        [ev.className || ev.boatClass, ev.regattaType].filter(Boolean).join(' ') ||
+        ev.championship;
 
-      metaEl.textContent = `${data.event.roundLabel} • ${eventName} (Raced ${data.event.racedOn})`;
+      metaEl.textContent = [ev.roundLabel, seriesName, ev.racedOn].filter(Boolean).join(' • ');
 
       latestEvent = data.event;
       setLatestEmblem();
