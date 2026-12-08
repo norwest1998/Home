@@ -2047,6 +2047,7 @@
       setLatestEmblem();
       const list = EventFilters.withResults().length ? EventFilters.withResults() : EventFilters.all();
       if (list.length && (!activeClass || !EventFilters.get(activeClass))) activeClass = list[0].key;
+      defaultStandingsToLatest(latestEvent);   // latest results may have arrived before the series list
     }
 
     // Shared Global Data States  
@@ -2595,10 +2596,16 @@
       const cn  = String(ev.className || ev.boatClass || '').toLowerCase();
       const eventTitle = String(ev.eventName || ev.championship || '').toLowerCase();
       const txt = `${eventTitle} ${cn}`.toLowerCase();
-      const entries = EventFilters.withResults().map(s => [s.key, s]);
-      
-      let hit = entries.find(([, c]) => txt.includes(c.name.toLowerCase()));
-      
+      const entries = EventFilters.all().map(s => [s.key, s]);
+
+      // 1) exact series ID, 2) exact series name, 3) legacy text/class matching
+      const sid = String(ev.seriesId || ev.seriesID || '').toLowerCase();
+      const sname = String(ev.seriesName || '').trim().toLowerCase();
+      let hit = (sid && entries.find(([k]) => k === sid)) ||
+                (sname && entries.find(([, c]) => c.name.trim().toLowerCase() === sname));
+
+      if (!hit) hit = entries.find(([, c]) => txt.includes(c.name.toLowerCase()));
+
       if (!hit) {
         const m = entries.filter(([, c]) => c.classes.some(x => x.toLowerCase() === cn));
         const wantH = txt.includes('handicap');
