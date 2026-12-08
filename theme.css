@@ -128,7 +128,7 @@
 
   .brand{ display:flex; align-items:center; gap:12px; text-decoration:none; }
 
-    .logo {
+  .logo {
     width: 38px;
     height: 38px;
     flex: none;
