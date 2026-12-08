@@ -1077,3 +1077,35 @@
   margin: 0 !important;
   border-radius: 0 !important;
 }
+
+/* =========================================================
+   LIVE RESULTS (index.html button, liveResults.html cards)
+   ========================================================= */
+.live-card { margin-bottom: 20px; overflow: hidden; }
+.live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 16px 20px; border-bottom: 1px solid var(--glass-border); }
+.live-head h3 { flex: 1 1 auto; font-size: 18px; font-weight: 600; color: var(--foam); }
+.live-meta { width: 100%; font-size: 12.5px; color: var(--foam-dim); }
+.live-chip { font-family: var(--font-data); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--glass-border); color: var(--foam-dim); }
+.live-chip.live { color: var(--signal); border-color: var(--signal); background: rgba(255,106,61,0.15); }
+.live-chip.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--signal); box-shadow: 0 0 8px var(--signal); animation: pulse 2.4s ease-in-out infinite; }
+.live-chip.final { color: var(--glow); border-color: rgba(94,234,212,0.4); background: rgba(94,234,212,0.12); }
+.live-wrap { overflow-x: auto; }
+table.live-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.live-table th, .live-table td { padding: 9px 12px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--glass-border); }
+.live-table th { font-family: var(--font-data); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--foam-dim); }
+.live-table tbody tr:last-child td { border-bottom: none; }
+.live-table .pos, .live-table .who { position: sticky; z-index: 1; background: var(--ocean-mid); }
+.live-table .pos { left: 0; width: 48px; min-width: 48px; font-weight: 700; }
+.live-table .who { left: 48px; min-width: 160px; text-align: left; box-shadow: 1px 0 0 var(--glass-border); }
+.live-table .who small { color: var(--foam-dim); margin-right: 8px; }
+.live-table td.net { font-weight: 700; color: var(--glow); }
+.live-table td.code { color: var(--foam-dim); font-size: 13px; }
+.live-empty { text-align: center; padding: 48px 20px; color: var(--foam-dim); }
+.live-empty strong { display: block; color: var(--foam); font-size: 16px; margin-bottom: 6px; }
+.live-empty a, .live-back { color: var(--glow); text-decoration: none; }
+.live-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px 0; }
+.live-pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border); font-size: 18px; font-weight: 700; }
+.live-pill small { font-size: 11px; font-weight: 500; color: var(--foam-dim); }
+.live-table .adj, .live-pill .adj { font-size: 11px; color: var(--glow); margin-left: 4px; }
+.live-table tr.me td { background: rgba(255,255,255,0.12); font-weight: 700; }
+.live-table tr.me td.pos, .live-table tr.me td.who { background: var(--ocean-mid); box-shadow: inset 0 0 0 99px rgba(255,255,255,0.12); }
