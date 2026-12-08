@@ -3,18 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SMMC live results</title>
+<title>SMMC live and latest results</title>
 <!--
   Weebly: Embed Code element > Edit Custom HTML:
-  <iframe src="https://norwest1998.github.io/Home/live.html" title="Live race results"
+  <iframe src="https://norwest1998.github.io/Home/weeblyLive.html" title="Live race results"
           style="width:100%; height:720px; border:0;" loading="lazy"></iframe>
 -->
 <style>
-:root{--navy:#1b5f96;--ink:#48729b;--mute:#5b6b7a;--line:#dde5ec;--wash:#f4f8fb;--live:#e8541f;--ok:#14806e;--bg:#ffffff}
+:root{--navy:#0b2a43;--ink:#16222e;--mute:#5b6b7a;--line:#dde5ec;--wash:#f4f8fb;--live:#e8541f;--ok:#14806e;--bg:#ffffff}
 @media (prefers-color-scheme:dark){:root{--ink:#e6eef5;--mute:#9db0c0;--line:#27425a;--wash:#10283c;--bg:#0a1f31}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:900px;margin:0 auto;padding:12px}
+main{max-width:1100px;margin:0 auto;padding:12px;display:grid;gap:0 14px;align-items:start}
+@media(min-width:760px){main.split{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.col{min-width:0}
 .card{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;background:var(--bg)}
 .head{background:var(--navy);color:#fff;padding:12px 14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .head h2{margin:0;font-size:17px;font-weight:650;flex:1 1 auto}
@@ -35,6 +37,13 @@ td.who small{color:var(--mute);margin-right:6px}
 td.net{font-weight:700}
 tbody tr:nth-child(1) td.pos{color:#b8860b}
 .code{color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+.chip2{width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--wash);display:grid;grid-template-columns:auto 1fr;row-gap:2px}
+.chip2 .p{font-size:20px;font-weight:600}.chip2 .p small{font-size:11px;color:var(--mute);font-weight:400}
+.chip2 .pt{justify-self:end;font-size:20px;font-weight:600}.chip2 .pt::after{content:"pts";font-size:11px;color:var(--mute);font-weight:400;margin-left:2px}
+.chip2 .sn{grid-column:1/-1;font-size:11px;color:var(--ok)}
+.chip2 .nm{grid-column:1/-1;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip2.p1{border-color:#e6b422}.chip2.p1 .p{color:#b8860b}.chip2.p2{border-color:#9aa8b3}.chip2.p3{border-color:#d9825b}
 .empty{text-align:center;color:var(--mute);padding:36px 12px}
 .foot{font-size:12px;color:var(--mute);text-align:center;padding:2px 0 10px}
 </style>
@@ -83,26 +92,47 @@ function card(d){
     </div>${table(v)}</section>`;
 }
 
-function show(docs){
-  const now = Date.now();
-  const list = docs.map(x => x.data())
-    .filter(d => d.view && d.at && now - d.at < (d.status === 'Closed' ? 12 : 24) * HOURS)   // hide old and finished events
-    .sort((a, b) => (a.status === 'Closed') - (b.status === 'Closed') || b.at - a.at);
-  const html = list.map(card).join('');
-  app.innerHTML = html || '<div class="empty"><strong>No racing at the moment</strong><br>Results appear here as soon as a race is recorded.</div>';
-  foot.textContent = 'Updates automatically';
+const HOME_DATA_API = "https://script.google.com/macros/s/AKfycbzGgNMh8KNWYquGuOoGvmrasDR5npiPoNXTouuzVeY9sRwrhDo29BVDbWGrh_FfgoieXQ/exec";
+let liveDocs = null, latest = null;      // null = not loaded yet
+
+const ord = n => { n = Number(n); const s = ['th','st','nd','rd'], v = n % 100; return s[(v - 20) % 10] || s[v] || s[0]; };
+
+function latestPanel(d){
+  const e = d.event || {};
+  const name = e.eventName || [e.className || e.boatClass, e.regattaType].filter(Boolean).join(' ') || e.championship || '';
+  const chips = (d.results || []).map((r, i) => `<div class="chip2${i < 3 ? ' p' + (i + 1) : ''}">
+      <div class="p">${esc(r.pos)}<small>${ord(r.pos)}</small></div><div class="pt">${esc(r.points)}</div>
+      <div class="sn">${esc(r.sailNo || '')}</div><div class="nm">${esc(r.sailor)}</div></div>`).join('');
+  return `<section class="card"><div class="head"><h2>Latest Race Results</h2>
+    <div class="meta">${esc(e.roundLabel || '')}${name ? ' • ' + esc(name) : ''}${e.racedOn ? ' (Raced ' + esc(e.racedOn) + ')' : ''}</div></div>
+    <div class="chips">${chips || '<div class="empty">No results recorded</div>'}</div></section>`;
 }
+
+function render(){
+  if(liveDocs === null && latest === null) return;                        // nothing loaded yet
+  const live = (liveDocs || []).map(x => x.data())
+    .filter(d => d.view && d.at && Date.now() - d.at < (d.status === 'Closed' ? 12 : 24) * HOURS)   // hide old and finished events
+    .sort((a, b) => (a.status === 'Closed') - (b.status === 'Closed') || b.at - a.at)
+    .map(card).join('');
+  const lat = latest && latest.ok ? latestPanel(latest) : '';
+  app.className = live && lat ? 'split' : '';                             // two panels only when both exist
+  app.innerHTML = (live ? `<div class="col">${live}</div>` : '') + (lat ? `<div class="col">${lat}</div>` : '') ||
+    '<div class="empty"><strong>No racing at the moment</strong><br>Results appear here as soon as a race is recorded.</div>';
+  foot.textContent = live ? 'Live results update automatically' : '';
+}
+
+async function loadLatest(){
+  try { const r = await fetch(HOME_DATA_API + '?action=bootstrap&_t=' + Date.now(), { cache: 'no-store' }); latest = (await r.json()).latestResults || null; }
+  catch(e){ console.warn(e); latest = latest || { ok: false }; }
+  render();
+}
+loadLatest(); setInterval(loadLatest, 10 * 60e3);
 
 try {
   firebase.initializeApp(window.FIREBASE_CONFIG);
   firebase.firestore().collection('events').where('status', 'in', ['In Progress', 'Closing', 'Closed'])
-    .onSnapshot(s => show(s.docs), err => {
-      console.warn(err);
-      app.innerHTML = '<div class="empty">Live results are temporarily unavailable.</div>';
-    });
-} catch(e){
-  app.innerHTML = '<div class="empty">Live results are not set up yet.</div>';
-}
+    .onSnapshot(s => { liveDocs = s.docs; render(); }, err => { console.warn(err); liveDocs = []; render(); });
+} catch(e){ console.warn(e); liveDocs = []; render(); }
 </script>
 </body>
 </html>
