@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMMC live results</title>
+<!--
+  Weebly: Embed Code element > Edit Custom HTML:
+  <iframe src="https://norwest1998.github.io/Home/live.html" title="Live race results"
+          style="width:100%; height:720px; border:0;" loading="lazy"></iframe>
+-->
+<style>
+:root{--navy:#0b2a43;--ink:#16222e;--mute:#5b6b7a;--line:#dde5ec;--wash:#f4f8fb;--live:#e8541f;--ok:#14806e;--bg:#ffffff}
+@media (prefers-color-scheme:dark){:root{--ink:#e6eef5;--mute:#9db0c0;--line:#27425a;--wash:#10283c;--bg:#0a1f31}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;background:var(--bg)}
+.head{background:var(--navy);color:#fff;padding:12px 14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.head h2{margin:0;font-size:17px;font-weight:650;flex:1 1 auto}
+.chip{font-size:12px;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:999px;background:#ffffff22}
+.chip.live{background:var(--live)}.chip.final{background:var(--ok)}
+.chip.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:6px;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+.meta{width:100%;font-size:13px;opacity:.85}
+.wrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:100%}
+th,td{padding:8px 10px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-weight:650;color:var(--mute);background:var(--wash);text-transform:uppercase;letter-spacing:.03em}
+td.pos,th.pos{position:sticky;left:0;width:44px;min-width:44px;background:var(--bg);z-index:1;font-weight:700}
+th.pos{background:var(--wash)}
+td.who,th.who{position:sticky;left:44px;text-align:left;background:var(--bg);z-index:1;min-width:150px;box-shadow:1px 0 0 var(--line)}
+th.who{background:var(--wash)}
+td.who small{color:var(--mute);margin-right:6px}
+td.net{font-weight:700}
+tbody tr:nth-child(1) td.pos{color:#b8860b}
+.code{color:var(--mute);font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:36px 12px}
+.foot{font-size:12px;color:var(--mute);text-align:center;padding:2px 0 10px}
+</style>
+</head>
+<body>
+<main id="app"><div class="empty">Loading…</div></main>
+<div class="foot" id="foot"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebaseConfig.js"></script>
+<script>
+const app = document.getElementById('app'), foot = document.getElementById('foot');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const HOURS = 3600e3;
+
+function table(v){
+  const n = Math.max(Number(v.races) || 0, ...v.rows.map(r => (r.scores || []).length), 0);
+  let h = '<div class="wrap"><table><thead><tr><th class="pos">Pos</th><th class="who">Sailor</th><th>Net</th>';
+  for(let i = 1; i <= n; i++) h += `<th>R${i}</th>`;
+  if(v.handicaps) h += '<th>Next hcap</th>';
+  h += '</tr></thead><tbody>';
+  v.rows.forEach(r => {
+    h += `<tr><td class="pos">${r.pos == null ? '–' : esc(r.pos)}</td>
+      <td class="who"><small>${esc(r.sail)}</small>${esc(r.member)}</td>
+      <td class="net">${r.net == null ? '–' : esc(r.net)}</td>`;
+    for(let i = 0; i < n; i++){
+      const s = (r.scores || [])[i];
+      h += `<td${typeof s === 'string' ? ' class="code"' : ''}>${s == null ? '' : esc(s)}</td>`;
+    }
+    if(v.handicaps) h += `<td>${r.hcap == null ? '' : esc(r.hcap)}</td>`;
+    h += '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+function card(d){
+  let v; try { v = JSON.parse(d.view); } catch(e){ return ''; }
+  if(!v || !Array.isArray(v.rows)) return '';
+  const final = d.status === 'Closed';
+  const t = d.at ? new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const races = Number(v.races) || 0;
+  return `<section class="card"><div class="head">
+    <h2>${esc(v.title || d.title || 'Race results')}</h2>
+    <span class="chip ${final ? 'final' : 'live'}">${final ? 'FINAL' : 'LIVE'}</span>
+    <div class="meta">${esc(v.date || '')}${v.date ? ' · ' : ''}${races ? races + (races === 1 ? ' race' : ' races') + ' sailed' : 'Waiting for the first race'}${t ? ' · updated ' + t : ''}</div>
+    </div>${table(v)}</section>`;
+}
+
+function show(docs){
+  const now = Date.now();
+  const list = docs.map(x => x.data())
+    .filter(d => d.view && d.at && now - d.at < (d.status === 'Closed' ? 12 : 24) * HOURS)   // hide old and finished events
+    .sort((a, b) => (a.status === 'Closed') - (b.status === 'Closed') || b.at - a.at);
+  const html = list.map(card).join('');
+  app.innerHTML = html || '<div class="empty"><strong>No racing at the moment</strong><br>Results appear here as soon as a race is recorded.</div>';
+  foot.textContent = 'Updates automatically';
+}
+
+try {
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  firebase.firestore().collection('events').where('status', 'in', ['In Progress', 'Closing', 'Closed'])
+    .onSnapshot(s => show(s.docs), err => {
+      console.warn(err);
+      app.innerHTML = '<div class="empty">Live results are temporarily unavailable.</div>';
+    });
+} catch(e){
+  app.innerHTML = '<div class="empty">Live results are not set up yet.</div>';
+}
+</script>
+</body>
+</html>
