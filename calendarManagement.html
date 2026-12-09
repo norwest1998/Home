@@ -1002,7 +1002,6 @@ function formatTime(timeStr) {
    APPLICATION STATE & INSIGNIA
    ========================================================= */
 let eventData = [];
-let regattas = [];
 let classes = [];
 let selectedHex = null;
 let editingHex = null;
@@ -1765,14 +1764,6 @@ eventForm.addEventListener("submit", async (e) => {
       "Round no": modalRoundNo.value 
     });
 
-    if (modalClass.value && modalRegattaType.value) {
-      const matchedRegatta = regattas.find(r => 
-        r.Class === modalClass.value && r.RegattaType === modalRegattaType.value
-      );
-      if (matchedRegatta) {
-        base["RegattaID"] = matchedRegatta.RegattaID || matchedRegatta["Regatta ID"] || matchedRegatta.HexKey || "";
-      }
-    }
   }
   
   const rowFor = d => ({ ...base, "Date": fmtYMD(d), "Month": d.toLocaleString("en-US", { month: "short" }) });
@@ -1913,7 +1904,7 @@ approveBtn.addEventListener("click", async () => {
       "EventName": event.EventName || event.Event || "",
       "Season": event.Season || slot.Season || "",
       "Round no": event["Round no"] || "",
-      "RegattaID": event.RegattaID || "",
+      "SeriesID": event.SeriesID || "",
       "Results": "Not Started",
       "Rescheduled Date": "",
       "Calendar Synced": ""
@@ -2130,7 +2121,6 @@ async function loadData() {
     });
 
     classes  = await fetchSheet(DOMAIN.members, "Classes");
-    regattas = await fetchSheet(DOMAIN.members, "Regattas");
     seriesList = (await fetchSheet(DOMAIN.racing, "Series")).filter(r => gv(r,"ID"));
     formatList = await fetchSheet(DOMAIN.racing, "RacingFormats");
 
