@@ -721,8 +721,10 @@ async function runMemberActionApi(action, member) {
     switch (action) {
         case 'requestUpdate':   return apiPost('sendUpdateRequest', { row: member.row });
         case 'markPaid':        return apiPost('markPaid', { row: member.row, isPaid: true, name: member.name });
-        case 'inactivate':      return apiPost('setActive', { row: member.row, isActive: false, name: member.name });
-        case 'expire':          return apiPost('setMembershipStatus', { row: member.row, status: 'Expired', name: member.name });
+        // Direct gateway updates (the ClubManagement web app has no setActive / setMembershipStatus action)
+        case 'inactivate':      return updateSheet(DOMAIN.members, "Members", member.id, { "Active": false });
+        case 'expire':          return updateSheet(DOMAIN.members, "Members", member.id,
+                                    { "Paid up": false, "End Date": new Date().toISOString().slice(0, 10).replace(/-/g, "/") });
     }
 }
 
