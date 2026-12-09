@@ -310,6 +310,7 @@
     position:sticky; top:0; background:rgba(15,53,80,0.85);
   }
   table.standings th.col-center, table.standings td.col-center{ text-align:center; }
+  table.standings td.race-code{ font-size:10.5px; letter-spacing:.2px; color:var(--foam-dim); }
   table.standings td{ padding:9px 4px; border-bottom:1px solid rgba(255,255,255,0.06); color:var(--foam); }
   table.standings th:first-child,
   table.standings td:first-child { width:30px; min-width:30px; max-width:40px; text-align:center; padding-left:2px; padding-right:8px; }
@@ -2520,10 +2521,12 @@
     }
     
     function renderTable(meta, headers, rows){
-      document.getElementById('sheetMeta').textContent = meta.join(' • ');
+      document.getElementById('sheetMeta').textContent = '';   // duplicated the status line above
     
       const CENTER_HEADERS = /^(R\d+|Round\s*\d+|Pos|Result|Sail\s*#|Total|Drop|W|T3|T5|Rank|Discard)$/i;
       const centerCols = headers.map(h => CENTER_HEADERS.test(String(h).trim()));
+      const raceCols = headers.map(h => /^(R\d+|Round\s*\d+)$/i.test(String(h).trim()));
+      const cellCls = (c, i) => (centerCols[i] ? 'col-center' : '') + (raceCols[i] && /^\(?\s*[A-Za-z]/.test(String(c).trim()) ? ' race-code' : '');
       const sailorIdx = headers.findIndex(h =>String(h).trim().toLowerCase() === 'member name');
 
       document.getElementById('tableHead').innerHTML =
@@ -2534,7 +2537,7 @@
       document.getElementById('tableBody').innerHTML =
         filteredRows.map(r =>
           '<tr>' + r.map((c, i) =>
-            `<td class="${centerCols[i] ? 'col-center' : ''}"${sailorIdx >= 0 ? ` data-sailor="${esc(r[sailorIdx]).replace(/"/g, '&quot;')}"` : ''}>${c}</td>`
+            `<td class="${cellCls(c, i)}"${sailorIdx >= 0 ? ` data-sailor="${esc(r[sailorIdx]).replace(/"/g, '&quot;')}"` : ''}>${c}</td>`
           ).join('') + '</tr>'
         ).join('');
     }
