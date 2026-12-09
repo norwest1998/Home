@@ -267,16 +267,19 @@ async function registerSchema(domain, sheetName, rows) {
 
 async function updateSheet(domain, sheetName, hexKey, updates) {
     await gw({ action: "update", domain: domain, sheet: sheetName, hexKey: hexKey, update: updates });
+    localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
     return true;
 }
 
 async function appendSheet(domain, sheetName, rowData) {
     await gw({ action: "append", domain: domain, sheet: sheetName, rowData: rowData });
+    localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
     return true;
 }
 
 async function deleteRow(domain, sheetName, hexKey) {    
     await gw({ action: "delete", domain: domain, sheet: sheetName, hexKey: hexKey });
+    localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
     return true;
 }
 
