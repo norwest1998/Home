@@ -2243,7 +2243,9 @@ async function refreshConflictResults(r) {
             await updateSheet(DOMAIN.requests, "AvgScrReq", r.hexKey,
                 { "Status": "approved", "Decision Date": new Date().toISOString() });
             r.status = 'approved';
-            showMsg('avgReqMsg', `${r.memberName} found in conflicting regatta results — request approved.`, false);
+            let mailNote = ' Approval email sent.';
+            try { await sendAvgScoreApproval(r); } catch (e) { mailNote = ' Approval email failed: ' + e.message; }
+            showMsg('avgReqMsg', `${r.memberName} found in conflicting regatta results — request approved.${mailNote}`, false);
             renderAvgRequests();
             renderStats();
             openAvgReqModal(allAvgRequests.indexOf(r));        // refresh buttons/badge
@@ -2254,17 +2256,73 @@ async function refreshConflictResults(r) {
     }
 }
 
+// Same template as the AvgScrReq auto-processor (smmc-AI/AvgScrReq/AvgScoreAutoProcess.js)
+const AVG_APPROVED_TID = "TMASRA001";
+const AVG_SIGNATURE_ID = "TMUQJWSNDGMAC";   // Race Secretary
+
+// Sends the approval email via the Email Gateway and stamps "Email Sent" on the request row.
+async function sendAvgScoreApproval(r) {
+    if (!r.memberEmail) throw new Error('no member email on request');
+    const [tmpls, sigs] = await Promise.all(["EmailTemplates", "Signatures"].map(sh =>
+        gw({ action: "fetch", sheet: sh }, TEMPLATE_GW_URL).then(d => d.values || [])));
+    const t = tmpls.find(x => x.TemplateID === AVG_APPROVED_TID);
+    if (!t) throw new Error('template ' + AVG_APPROVED_TID + ' not found');
+    const sig = sigs.find(x => x.SignatureID === (t.Signature || AVG_SIGNATURE_ID));
+
+    const id = String(r.confRegId || '').match(/\d{4,}/)?.[0];
+    const row = (_conflictCache[id]?.results || []).find(x => normName(x.compname) === normName(r.memberName));
+    const vars = {
+        member:        r.memberName,
+        eventDate:     stripTZ(r.raceDate),
+        missedEvent:   String(r.eventName || '').trim() || `${r.raceClass} ${r.raceType}`,
+        attendedEvent: r.conflict || '',
+        class:         r.raceClass,
+        place:         row ? ordinal(row.comppos) : ''
+    };
+    let body = String(t.Body || '');
+    if (!vars.place) body = body.replace(/<p>(?:(?!<\/p>)[^])*#\{place\}[^]*?<\/p>(<p><br><\/p>)?/, '');   // no result row: drop the "congratulations" line
+    const fill = s => String(s).replace(/#\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+
+    const res = await gw({
+        action: "sendNow",
+        subject: `${String(t.SubjectPrefix || '').trim()} ${fill(t.DefaultSubject)}`.trim(),
+        cc: t.DefaultCC || "", bcc: t.DefaultBCC || "",
+        recipients: [{ email: r.memberEmail, name: r.memberName, key: r.hexKey + "-" + Date.now(),
+                       resolvedBody: fill(body) + (sig ? sig.Body : "") }]
+    }, EMAIL_GATEWAY_URL);
+    const x = res.results?.[0] || {};
+    if (!x.ok) throw new Error(x.error || 'send failed');
+
+    const sent = new Date().toISOString();
+    await updateSheet(DOMAIN.requests, "AvgScrReq", r.hexKey, { "Email Sent": sent });
+    r.emailsent = sent;
+}
+
+function ordinal(n) {
+    n = Number(n);
+    const s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
 async function decideAvgReq(decision) {
-    if (!activeAvgReq) return;
-    await updateSheet(DOMAIN.requests, "AvgScrReq", activeAvgReq.hexKey,
-    { "Status": decision, "Decision Date": new Date().toISOString() });
-    // TODO: updateSheet(DOMAIN.results, "AvgScoreRequests", activeAvgReq.hexKey, { Status: decision, ... })
-    // TODO: sendAvgScoreApproval via email handler when approved
-    showMsg('avgReqMsg', `Request ${decision}. Email notification will be sent on approval.`, false);
-    activeAvgReq.status = decision;
+    const r = activeAvgReq;
+    if (!r) return;
+    const me = (JSON.parse(localStorage.getItem("SMMC_USER") || "null") || {}).name || "";
+    await updateSheet(DOMAIN.requests, "AvgScrReq", r.hexKey,
+        { "Status": decision, "Decision By": me, "Decision Date": new Date().toISOString() });
+    r.status = decision;
+    r.decidedBy = me;
     closeAvgReqModal();
     renderAvgRequests();
     renderStats();
+
+    if (decision !== 'approved') return showMsg('avgReqMsg', `Request ${decision}.`, false);
+    try {
+        await sendAvgScoreApproval(r);
+        showMsg('avgReqMsg', `Request approved. Approval email sent to ${r.memberEmail}.`, false);
+    } catch (err) {
+        showMsg('avgReqMsg', `Request approved, but the approval email failed: ${err.message}`, true);
+    }
 }
 
 // ----------------------------------------------------------------

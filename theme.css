@@ -151,8 +151,8 @@
 
   /* 3. Hero SMMC Logo ONLY (add class="hero-logo" to the hero <img> tag) */
   .hero-logo {
-    width: 120px;
-    height: 120px;
+    width: clamp(160px, 22vw, 280px); 
+    height: auto;
     aspect-ratio: 1 / 1;
     border-radius: 50%;
     background: var(--glow);
