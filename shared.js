@@ -147,7 +147,6 @@ async function fetchSheet(domain, sheetName, hexKey = null) {
     const data = await gw({ action: action, domain: domain, sheet: sheetName, hexKey: hexKey}); 
  
     const rows = data.values ?? [];
-    if (rows.length > 0) registerSchema(domain, sheetName, rows); // fire-and-forget
     return rows;
 }
 
@@ -161,16 +160,6 @@ async function batchFetchSheets(requestsArray) {
      
     const data = await gw({ action: "batchFetch", requests: requestsArray });  
 
-    // Fire-and-forget schema registration for all fetched sheets
-    if (data.results) {
-        Object.keys(data.results).forEach(key => {
-            const [domain, sheetName] = key.split("|");
-            const rows = data.results[key];
-            if (Array.isArray(rows) && rows.length > 0) {
-               registerSchema(domain, sheetName, rows);
-            }
-        });
-    }
     return data.results;
 }
 
@@ -242,21 +231,7 @@ async function viewRecordModal(domain, sheetName, encodedRowData) {
 }
 
 
-const _schemaSent = new Set();
-async function registerSchema(domain, sheetName, rows) {
-    const k = domain + "|" + sheetName;
-    if (_schemaSent.has(k)) return;
-    _schemaSent.add(k);
-    if (!Array.isArray(rows) || rows.length === 0) return;
-    const columns = Object.keys(rows[0]);
-    try {
-        await gw({ action: "registerSchema", domain: domain, sheet: sheetName, columns:  columns, rowCount: rows.length });
-        return true;
-    } catch (e) {
-        // Silent — schema registration must never break the calling page
-        console.warn("SchemaRegistry update failed:", e);
-    }
-}
+// Schema drift is now checked server-side by a daily trigger (dataGateway checkAllSchemas).
 
 async function updateSheet(domain, sheetName, hexKey, updates) {
     await gw({ action: "update", domain: domain, sheet: sheetName, hexKey: hexKey, update: updates });
