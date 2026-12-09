@@ -19,7 +19,6 @@ const DOMAINS = [
     { label: "Media",        href: "mediaManagement.html" },
     { label: "Notes",        href: "notes.html" },
     { label: "Results",      href: "resultsManagement.html" },
-    { label: "Tracking",     href: "trackingManagement.html" },
     { label: "Documents",    href: "documentManagement.html" },
     { label: "Racing",       href: "racingManagement.html" },
     { label: "Users",        href: "userManagement.html" }  
