@@ -67,6 +67,8 @@ const EventFilters = {
         const n = String(c.ClassName || "").trim().toLowerCase(), u = this._imgUrl(c.Insignia);
         if (n && u) this.classInsignia[n] = u;
       });
+      console.info("EventFilters class insignia:", Object.keys(this.classInsignia).length + "/" + cls.length,
+        cls.length ? "sample Insignia value: " + JSON.stringify(cls[0].Insignia) : "(Classes sheet returned no rows)");
       const used = new Set(Object.values(this.series).flatMap(s => s.classes));
       const names = cls.map(c => String(c.ClassName || "").trim()).filter(c => used.has(c));
       this.classes = names.length ? names : [...used];
@@ -81,8 +83,13 @@ const EventFilters = {
   forClass: c => EventFilters.all().filter(s => c === "all" || !s.classes.length || s.classes.includes(c)),
   // Insignia cell may hold a full URL, a site path, or a bare Drive file ID
   _imgUrl(v) {
+    if (v && typeof v === "object") v = v.url || v.src || "";   // not a usable value (e.g. an in-cell image)
     v = String(v || "").trim();
-    if (!v) return "";
+    if (!v || v === "CellImage" || v === "[object Object]") return "";
+    if (/^<svg[\s>]/i.test(v)) {   // inline SVG markup (e.g. Marblehead) -> data URI; currentColor would render black
+      v = v.replace(/currentColor/g, "#cfe8ee").replace(/width="1em"/, 'width="64"').replace(/height="1em"/, 'height="64"');
+      return "data:image/svg+xml;utf8," + encodeURIComponent(v);
+    }
     if (/^(https?:)?\/\//i.test(v) || v.startsWith("/") || v.startsWith("data:")) return v;
     if (/^[\w-]{20,}$/.test(v)) return "https://drive.google.com/thumbnail?id=" + v + "&sz=s128";
     return v;
@@ -147,6 +154,7 @@ async function fetchSheet(domain, sheetName, hexKey = null) {
     const data = await gw({ action: action, domain: domain, sheet: sheetName, hexKey: hexKey}); 
  
     const rows = data.values ?? [];
+    if (rows.length > 0) registerSchema(domain, sheetName, rows); // fire-and-forget
     return rows;
 }
 
@@ -160,6 +168,16 @@ async function batchFetchSheets(requestsArray) {
      
     const data = await gw({ action: "batchFetch", requests: requestsArray });  
 
+    // Fire-and-forget schema registration for all fetched sheets
+    if (data.results) {
+        Object.keys(data.results).forEach(key => {
+            const [domain, sheetName] = key.split("|");
+            const rows = data.results[key];
+            if (Array.isArray(rows) && rows.length > 0) {
+               registerSchema(domain, sheetName, rows);
+            }
+        });
+    }
     return data.results;
 }
 
@@ -231,7 +249,21 @@ async function viewRecordModal(domain, sheetName, encodedRowData) {
 }
 
 
-// Schema drift is now checked server-side by a daily trigger (dataGateway checkAllSchemas).
+const _schemaSent = new Set();
+async function registerSchema(domain, sheetName, rows) {
+    const k = domain + "|" + sheetName;
+    if (_schemaSent.has(k)) return;
+    _schemaSent.add(k);
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    const columns = Object.keys(rows[0]);
+    try {
+        await gw({ action: "registerSchema", domain: domain, sheet: sheetName, columns:  columns, rowCount: rows.length });
+        return true;
+    } catch (e) {
+        // Silent — schema registration must never break the calling page
+        console.warn("SchemaRegistry update failed:", e);
+    }
+}
 
 async function updateSheet(domain, sheetName, hexKey, updates) {
     await gw({ action: "update", domain: domain, sheet: sheetName, hexKey: hexKey, update: updates });
@@ -410,4 +442,4 @@ _acctCss.textContent = `
 .acct-card div{margin:3px 0}
 .acct-card span{display:inline-block;width:56px;opacity:.6}
 .acct-card a{display:block;margin-top:8px;color:#ff8b8b;font-size:12px}`;
-document.head.appendChild(_acctCss);
+document.head.appendChild(_acctCss);s
