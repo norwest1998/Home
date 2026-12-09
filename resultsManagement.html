@@ -1201,7 +1201,7 @@ const hexFromName = name => ((String(name || '').match(/\[([A-F0-9]{8})\](?:\.js
 
 function resolveFile(f) {
     const ev = calByHex.get(hexFromName(f.name));
-    const s  = ev && EventFilters.get(ev.RegattaID || ev.SeriesID);
+    const s  = ev && (EventFilters.get(ev.SeriesID) || EventFilters.get(ev.RegattaID));
     return {
         hexKey:        ev ? _t(ev.HexKey) : '',
         raceClass:     ev ? _t(ev.Class) : '',
