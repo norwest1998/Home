@@ -1,7 +1,6 @@
 const TOKEN_KEY = "SMMC_TOKEN";
 const PUBLIC_PAGES = ["login.html"];
-const OPEN_PAGES = ["captureResults.html", "captureFirestore.html"];   // browsable without login; the page asks for it once an event is opened
-if (!PUBLIC_PAGES.some(p => location.pathname.endsWith(p)) && !OPEN_PAGES.some(p => location.pathname.endsWith(p)) && !localStorage.getItem(TOKEN_KEY)) {
+if (!PUBLIC_PAGES.some(p => location.pathname.endsWith(p)) && !localStorage.getItem(TOKEN_KEY)) {
     location.replace("login.html?next=" + encodeURIComponent(location.pathname + location.search));
 }
 function logout() { localStorage.clear(); location.replace("login.html"); }
@@ -25,7 +24,6 @@ const FILE_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbwHYDa3Jg-4poj
 const TEMPLATE_GW_URL = "https://script.google.com/macros/s/AKfycbzXAuRrP7wCHWqaDJ5m-gh0V9MOxOKMFEuKUMGvf5NAh0tgLhtyHDeX8J9CQ-5PSOE2Ng/exec";
 const EMAIL_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbzrdcwjXHalBizwnRw62jKiY34saRkHewG5ueuO3wr3XsjcEtK2yCfX_LvzdOUrlV3g/exec";
 const RESULT_PROCESSOR_URL = "https://script.google.com/macros/s/AKfycbxNvDM21y1L77uhmd0W5JyygwHke8FrbxM_B3EhcvTGCXzx_BDxFwK1OeuI6Zn-unta/exec";
-const FB_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbwc6e_iM5rJqdp6n0Dki7eS4gwf6EsWn7Uvs-n0ZKas2lWfomF_l2W2nM-5ERchY64n/exec";
 
 const DOMAIN = {
     members:   "members",
@@ -48,6 +46,7 @@ const DEFAULT_INSIGNIA = "/Home/images/classes/smmc-logo.png";
 const EventFilters = {
   series: {},            // lowercase ID -> {id,key,name,classes[],insignia,spreadsheetId}
   classes: [],           // ClassNames that at least one series uses
+  classInsignia: {},     // lowercase ClassName -> image URL (from the Classes sheet)
   state: JSON.parse(localStorage.getItem("SMMC_EVF") || '{"cls":"all","series":"all"}'),
   _p: null,
 
@@ -64,6 +63,10 @@ const EventFilters = {
           spreadsheetId: String(s.SpreadsheetID || s.SpreadsheetId || "").trim()
         };
       });
+      cls.forEach(c => {
+        const n = String(c.ClassName || "").trim().toLowerCase(), u = this._imgUrl(c.Insignia);
+        if (n && u) this.classInsignia[n] = u;
+      });
       const used = new Set(Object.values(this.series).flatMap(s => s.classes));
       const names = cls.map(c => String(c.ClassName || "").trim()).filter(c => used.has(c));
       this.classes = names.length ? names : [...used];
@@ -76,8 +79,17 @@ const EventFilters = {
   withResults: () => EventFilters.all().filter(s => s.spreadsheetId),
   // blank AllowedClasses = open to all classes
   forClass: c => EventFilters.all().filter(s => c === "all" || !s.classes.length || s.classes.includes(c)),
+  // Insignia cell may hold a full URL, a site path, or a bare Drive file ID
+  _imgUrl(v) {
+    v = String(v || "").trim();
+    if (!v) return "";
+    if (/^(https?:)?\/\//i.test(v) || v.startsWith("/") || v.startsWith("data:")) return v;
+    if (/^[\w-]{20,}$/.test(v)) return "https://drive.google.com/thumbnail?id=" + v + "&sz=s128";
+    return v;
+  },
   classImage(name) {
     const n = String(name || "").trim().toLowerCase();
+    if (this.classInsignia[n]) return this.classInsignia[n];   // the class's own insignia first
     const s = this.all().find(s => s.classes.length === 1 && s.classes[0].toLowerCase() === n);
      return s ? s.insignia : DEFAULT_INSIGNIA;
   },
@@ -294,19 +306,6 @@ async function fetchDriveFile(fileId) {
     return (await gwGet({ action: "readFile", file: fileId, fileId: fileId }, FILE_GATEWAY_URL)).content || null;
 }
 
-// Race results entry: the boats a series allows (the SAME roster the results validator applies) and a pre-send check.
-// Both go through the File Gateway to the Race Results web app, so the capture pages hold no eligibility rules of their own.
-async function loadEligibleBoats(seriesId, eventID) {
-    const r = await gw({ action: "getEligibleBoats", seriesId: seriesId, eventID: eventID }, FILE_GATEWAY_URL);
-    if (!r || !Array.isArray(r.boats)) throw new Error("Eligible boats unavailable");
-    return r;   // { series:{id,name,rosterMode,allowedClasses,entryType}, season, generatedAt, boats:[{boatId,sailNo,member,className,hull,handicap,ghHcap,isGuest,homeClub}] }
-}
-
-async function validateResultsViaGateway(rawData) {
-    const r = await gw({ action: "validateResults", rawData: rawData }, FILE_GATEWAY_URL);
-    return { ok: !!r.ok, errors: r.errors || [] };   // throws if the validation service cannot be reached
-}
-
 async function triggerResultsProcessing() {
     return (await gwGet({ action: "triggerResults"}, RESULT_PROCESSOR_URL));
 }
@@ -359,87 +358,6 @@ function initPageTelemetry() {
     gw({ action: "trackPageView", page: path }).catch(() => {});
 }
 document.addEventListener("DOMContentLoaded", initPageTelemetry);
-
-// ===== Live results (Firestore): the index Live Results button and liveResults.html =====
-// The capture page writes one document per event (events/{hexKey}): status, at, view (standings as JSON).
-const LiveResults = {
-  _p: null,
-
-  _load(src) {
-    return new Promise((ok, bad) => {
-      const el = document.createElement("script");
-      el.src = src; el.onload = ok; el.onerror = () => bad(new Error("Could not load " + src));
-      document.head.appendChild(el);
-    });
-  },
-
-  // Loads the Firebase SDK and firebaseConfig.js on first use, so pages that never show live results pay nothing
-  init() {
-    return this._p || (this._p = (async () => {
-      const V = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
-      if (!window.firebase) await this._load(V + "app-compat.js");
-      if (!firebase.firestore) await this._load(V + "firestore-compat.js");
-      if (!window.FIREBASE_CONFIG) await this._load("firebaseConfig.js");
-      const c = window.FIREBASE_CONFIG;
-      if (!c || !c.apiKey || /PASTE/.test(c.apiKey)) throw new Error("Live results are not configured");
-      if (!firebase.apps.length) firebase.initializeApp(c);
-      return firebase.firestore();
-    })().catch(e => { this._p = null; throw e; }));
-  },
-
-  // cb(list) on every change: [{ id, final, at, view }], live events first. Events drop off after 24h (live) / 12h (final).
-  // Resolves to an unsubscribe function.
-  watch(cb, onError) {
-    return this.init().then(db => db.collection("events")
-      .where("status", "in", ["In Progress", "Closing", "Closed"])
-      .onSnapshot(snap => {
-        const now = Date.now();
-        cb(snap.docs.map(d => {
-          const x = d.data(); let view = null;
-          try { view = JSON.parse(x.view); } catch (e) {}
-          return { id: d.id, final: x.status === "Closed", at: Number(x.at) || 0, view };
-        }).filter(e => e.view && Array.isArray(e.view.rows) && e.at && now - e.at < (e.final ? 12 : 24) * 3600e3)
-          .sort((a, b) => a.final - b.final || b.at - a.at));
-      }, onError || (e => console.warn("Live results:", e))));
-  },
-
-  // The signed-in member's name (from the main site login), used to highlight their row
-  me() { try { return String((JSON.parse(localStorage.getItem("SMMC_USER") || "null") || {}).name || "").trim().toLowerCase(); } catch (e) { return ""; } },
-
-  cardHTML(e) {
-    const v = e.view, n = Number(v.races) || 0, me = this.me();
-    const isMe = r => me && String(r.member).trim().toLowerCase() === me;
-    const adj = a => a > 0 ? "+" + a : a < 0 ? String(a) : "";
-    const mine = v.rows.find(isMe), sent = v.status === "sent";
-    const ord = i => { const j = i % 10, k = i % 100; return i + (j === 1 && k !== 11 ? "st" : j === 2 && k !== 12 ? "nd" : j === 3 && k !== 13 ? "rd" : "th"); };
-    const pills = !mine ? "" : `<div class="live-pills"><span class="live-pill"><small>Position</small>${mine.pos ? ord(mine.pos) : "–"}<small>of ${v.rows.length}</small></span>` +
-      (v.handicaps && mine.hcap != null ? `<span class="live-pill"><small>${sent ? "Final handicap" : "Current handicap"}</small>${escapeHtml(mine.hcap)}${mine.adj ? `<span class="adj">${adj(mine.adj)}</span>` : ""}</span>` : "") + "</div>";
-    const cols = Math.max(n, ...v.rows.map(r => (r.scores || []).length), 0);
-    const t = e.at ? new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-    let h = `<section class="live-card glass">
-      <div class="live-head">
-        <h3>${escapeHtml(v.title || "Race results")}</h3>
-        <span class="live-chip ${e.final ? "final" : "live"}">${e.final ? "FINAL" : "LIVE"}</span>
-        <div class="live-meta">${escapeHtml(v.date || "")}${v.date ? " · " : ""}${n ? n + (n === 1 ? " race" : " races") + " sailed" : "Waiting for the first race"}${t ? " · updated " + t : ""}</div>
-      </div>${pills}
-      <div class="live-wrap"><table class="live-table"><thead><tr><th class="pos">Pos</th><th class="who">Sailor</th><th>Net</th>`;
-    for (let i = 1; i <= cols; i++) h += `<th>R${i}</th>`;
-    if (v.handicaps) h += `<th>${sent ? "Final hcap" : "Next hcap"}</th>`;
-    h += "</tr></thead><tbody>";
-    v.rows.forEach(r => {
-      h += `<tr${isMe(r) ? ' class="me"' : ""}><td class="pos">${r.pos == null ? "–" : escapeHtml(r.pos)}</td>
-        <td class="who"><small>${escapeHtml(r.sail)}</small>${escapeHtml(r.member)}</td>
-        <td class="net">${r.net == null ? "–" : escapeHtml(r.net)}</td>`;
-      for (let i = 0; i < cols; i++) {
-        const x = (r.scores || [])[i];
-        h += `<td${typeof x === "string" ? ' class="code"' : ""}>${x == null ? "" : escapeHtml(x)}</td>`;
-      }
-      if (v.handicaps) h += `<td>${r.hcap == null ? "" : escapeHtml(r.hcap)}${r.adj ? `<span class="adj">${adj(r.adj)}</span>` : ""}</td>`;
-      h += "</tr>";
-    });
-    return h + "</tbody></table></div></section>";
-  }
-};
 
 // Utilities
 const ROLE_RANK = JSON.parse(localStorage.getItem("SMMC_ROLES") || "null") || { viewer: 1, coord: 2, editor: 3, admin: 4 };
