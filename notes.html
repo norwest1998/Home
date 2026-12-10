@@ -86,6 +86,20 @@ table.notes-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     color: var(--foam-dim); border-bottom: 1px solid var(--glass-border);
 }
 
+.notes-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.notes-table th.sortable:hover { color: var(--foam); }
+.sort-ind { display: inline-block; width: 10px; margin-left: 4px; opacity: .35; font-size: 9px; }
+.notes-table th.sorted .sort-ind { opacity: 1; color: var(--foam); }
+.icon-btn { background: none; border: none; cursor: pointer; padding: 4px; color: var(--foam-dim);
+    display: inline-flex; align-items: center; border-radius: 6px; transition: color .15s, background .15s; flex-shrink: 0; }
+.icon-btn:hover { color: var(--foam); background: rgba(255,255,255,0.08); }
+.icon-btn.complete:hover { color: var(--glow); }
+.action-item.is-done .act-action { text-decoration: line-through; opacity: .6; }
+.action-state { font-size:10px; color:var(--foam-dim); padding:0 4px; border-radius:4px; background:rgba(255,255,255,0.06); }
+.type-cell { width: 34px; padding-right: 0 !important; }
+.type-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--foam-dim); }
+.type-icon.notice { color: var(--glow); }
+.type-icon.fault  { color: #ffb347; }
 .notes-table td {
     padding: 8px 10px; border-bottom: 1px solid var(--glass-border);
     color: var(--foam); vertical-align: top;
@@ -413,6 +427,12 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                     <i class="nav-icon" data-lucide="search" size="8"></i>
                     <input class="search-input" id="notesSearch" placeholder='Search action, sheet, record…'>
                 </div>
+                <select class="glass-select" id="filterType">
+                    <option value="">All Types</option>
+                    <option value="Note">Note</option>
+                    <option value="Notice">Notice</option>
+                    <option value="Fault Log">Fault Log</option>
+                </select>
                 <select class="glass-select" id="filterTopic">
                     <option value="">All Topics</option>
                 </select>
@@ -428,12 +448,13 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 <table class="notes-table">
                     <thead>
                         <tr>
-                            <th>Date</th>
-                            <th>Topic</th>
-                            <th>Sub Topic</th>
+                            <th style="width:34px;"></th>
+                            <th class="sortable" data-sort="date">Date<span class="sort-ind"></span></th>
+                            <th class="sortable" data-sort="topic">Topic<span class="sort-ind"></span></th>
+                            <th class="sortable" data-sort="subtopic">Sub Topic<span class="sort-ind"></span></th>
                             <th>Note Preview</th>
-                            <th>Actions</th>
-                            <th>Attachments</th>
+                            <th class="sortable" data-sort="actions">Actions<span class="sort-ind"></span></th>
+                            <th class="sortable" data-sort="attachments">Attachments<span class="sort-ind"></span></th>
                             <th>Status</th>
                             <th>Export</th>
                         </tr>
@@ -474,7 +495,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 </div>
             </div>  
             <div class="form-row triple">
-                <div class="form-group"><label>Type</label><select id="fType"><option>Note</option><option>Notice</option></select></div>
+                <div class="form-group"><label>Type</label><select id="fType"><option>Note</option><option>Notice</option><option>Fault Log</option></select></div>
                 <div class="form-group"><label>Publish Date</label><input type="date" id="fPubDate"></div>
                 <div class="form-group"><label>Publish Days</label><input type="number" min="1" id="fPubDays" placeholder="blank = no expiry"></div>
             </div>
@@ -616,6 +637,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                             <th>Due Date</th>
                             <th>Note Topic</th>
                             <th>Note Date</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="actionsBody"></tbody>
@@ -647,6 +669,13 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 </div>
             </div>
 
+            <div class="form-row full">
+                <div class="form-group">
+                    <label>Comment</label>
+                    <textarea id="aModalComment" placeholder="Add a comment or progress update…" style="min-height:60px;"></textarea>
+                </div>
+            </div>
+
             <div class="form-row">
                 <div class="form-group">
                     <label>Due Date</label>
@@ -674,7 +703,20 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             <div class="modal-footer">
                 <span class="amodal-status" id="aModalStatusMsg"></span>
                 <button class="btn btn-ghost" id="actionModalCancel">Cancel</button>
+                <button class="btn btn-ghost" id="actionModalComplete">Mark Complete</button>
                 <button class="btn btn-primary" id="actionModalSave">Save Action</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== COMPLETE NOTE CONFIRM ===================== -->
+    <div class="modal-overlay" id="completeNoteModal">
+        <div class="modal" style="max-width:420px;">
+            <div class="modal-header"><h3>Complete this note?</h3></div>
+            <p style="color:var(--foam);font-size:13px;margin:0;">All actions on this note are now complete. Mark the note as complete as well?</p>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" id="completeNoteCancel">Cancel</button>
+                <button class="btn btn-primary" id="completeNoteConfirm">Confirm</button>
             </div>
         </div>
     </div>
@@ -714,6 +756,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     let editingNoteId = null;
     let copyInEmails  = [];
     let actionRows    = [];
+    let removedActionIds = [];   // saved actions removed in the modal; deleted from the sheet on Save Note
     let _oldNoteSnapshot = null; // captures pre-edit state for audit diff
 
     /* =========================================================
@@ -767,21 +810,24 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     /* =========================================================
        LOAD ALL
        ========================================================= */
-    async function loadAll() {
-        document.getElementById("notesBody").innerHTML =
-            `<tr class="spinner-row"><td colspan="7"><span class="spinner"></span> Loading notes…</td></tr>`;
-        document.getElementById("notesEmpty").style.display = "none";
-        ["stat-total","stat-topics","stat-actions","stat-overdue","stat-this-month","stat-attachments"]
-            .forEach(id => document.getElementById(id).innerHTML = `<span class="spinner"></span>`);
-        document.getElementById("filterTopic").innerHTML = `<option>Loading…</option>`;
-        document.getElementById("fTopic").innerHTML = `<option>Loading…</option>`;
+    // quiet = background refresh: no spinners, and a failed refresh keeps what is already on screen
+    async function loadAll(quiet = false) {
+        if (!quiet) {
+            document.getElementById("notesBody").innerHTML =
+                `<tr class="spinner-row"><td colspan="9"><span class="spinner"></span> Loading notes…</td></tr>`;
+            document.getElementById("notesEmpty").style.display = "none";
+            ["stat-total","stat-topics","stat-actions","stat-overdue","stat-this-month","stat-attachments"]
+                .forEach(id => document.getElementById(id).innerHTML = `<span class="spinner"></span>`);
+            document.getElementById("filterTopic").innerHTML = `<option>Loading…</option>`;
+            document.getElementById("fTopic").innerHTML = `<option>Loading…</option>`;
+        }
 
         try {
             [notes, topics, actions, members] = await Promise.all([
                 fetchSheet(DOMAIN.notes, "Notes"),
                 fetchSheet(DOMAIN.notes, "Topics"),
                 fetchSheet(DOMAIN.notes, "Actions"),
-                fetchSheet(DOMAIN.members, "Members").catch(() => [])
+                fetchSheet(DOMAIN.members, "Members").catch(e => { console.warn("Members load failed:", e); return []; })
             ]);
             // Filter active members — boolean TRUE or string "TRUE"
             members = members.filter(m => {
@@ -790,9 +836,10 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             }).filter(m => gv(m,"MemberName","Member", "Membername","name","membername"));
         } catch(e) {
             console.error("Load error:", e);
+            if (quiet) return;
             notes = []; topics = []; actions = []; members = [];
             document.getElementById("notesBody").innerHTML =
-                `<tr class="spinner-row"><td colspan="7" style="color:#ff6b6b;">Failed to load. Check connection./nError: ${e.message}</td></tr>`;
+                `<tr class="spinner-row"><td colspan="9" style="color:#ff6b6b;">Failed to load. Check connection./nError: ${e.message}</td></tr>`;
             return;
         }
 
@@ -843,8 +890,55 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     /* =========================================================
        TABLE
        ========================================================= */
+    let noteSort = { key: "date", dir: "desc" };
+
+    function noteMetrics(n) {
+        const nid = gv(n,"NoteID");
+        const openCount = actions.filter(a => gv(a,"NoteID") === nid && gv(a,"Status").toLowerCase() !== "done").length;
+        const attachCount = gv(n,"Attachments").split(",").filter(s => s.trim()).length;
+        return { openCount, attachCount };
+    }
+
+    function sortNotes(rows) {
+        const { key, dir } = noteSort, m = dir === "asc" ? 1 : -1;
+        const txt = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+        const dateOf = n => { const t = new Date(gv(n,"Date")).getTime(); return isNaN(t) ? 0 : t; };
+        const cmp = {
+            date:        (a, b) => dateOf(a) - dateOf(b),
+            topic:       (a, b) => txt(gv(a,"Topic"), gv(b,"Topic")),
+            subtopic:    (a, b) => txt(gv(a,"SubTopic","Sub Topic"), gv(b,"SubTopic","Sub Topic")),
+            actions:     (a, b) => noteMetrics(a).openCount - noteMetrics(b).openCount,
+            attachments: (a, b) => noteMetrics(a).attachCount - noteMetrics(b).attachCount
+        }[key] || (() => 0);
+        // Decorate once for the count-based sorts, tie-break on newest date
+        return rows.sort((a, b) => (cmp(a, b) * m) || (dateOf(b) - dateOf(a)));
+    }
+
+    function updateSortIndicators() {
+        document.querySelectorAll(".notes-table th.sortable").forEach(th => {
+            const on = th.dataset.sort === noteSort.key;
+            th.classList.toggle("sorted", on);
+            th.querySelector(".sort-ind").textContent = on ? (noteSort.dir === "asc" ? "▲" : "▼") : "↕";
+            th.setAttribute("aria-sort", on ? (noteSort.dir === "asc" ? "ascending" : "descending") : "none");
+        });
+    }
+
+    const TYPE_ICONS = {
+        "note":      { cls: "note",   label: "Note",
+            svg: `<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>` },
+        "notice":    { cls: "notice", label: "Notice",
+            svg: `<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>` },
+        "fault log": { cls: "fault",  label: "Fault Log",
+            svg: `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>` }
+    };
+    function noteTypeIcon(type) {
+        const t = TYPE_ICONS[String(type || "Note").trim().toLowerCase()] || TYPE_ICONS["note"];
+        return `<span class="type-icon ${t.cls}" title="${t.label}" role="img" aria-label="${t.label}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.svg}</svg></span>`;
+    }
+
     function renderTable() {
         const q       = document.getElementById("notesSearch").value.trim().toLowerCase();
+        const typeF   = document.getElementById("filterType").value;
         const topicF  = document.getElementById("filterTopic").value;
         const actionF = document.getElementById("filterAction").value;
         const now     = new Date();
@@ -854,13 +948,15 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             gv(n,"SubTopic","Sub Topic").toLowerCase().includes(q) ||
             gv(n,"Note").toLowerCase().includes(q)
         );
+        if (typeF)  rows = rows.filter(n => (gv(n,"Type") || "Note") === typeF);
         if (topicF) rows = rows.filter(n => gv(n,"Topic") === topicF);
         if (actionF) rows = rows.filter(n => {
             const done = gv(n,"Status").toLowerCase() === "complete";
             return actionF === "complete" ? done : !done;
         });
-        rows.sort((a,b) => new Date(gv(b,"Date")) - new Date(gv(a,"Date")));
-        
+        sortNotes(rows);
+        updateSortIndicators();
+
         const body  = document.getElementById("notesBody");
         const empty = document.getElementById("notesEmpty");
         body.innerHTML = rows.map(n => {
@@ -874,6 +970,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             const attachCount = gv(n,"Attachments").split(",").filter(s => s.trim()).length;
             const notePreview = gv(n,"Note").slice(0,80) + (gv(n,"Note").length > 80 ? "…" : "");
             return `<tr class="clickable" data-id="${nid}">
+                <td class="type-cell">${noteTypeIcon(gv(n,"Type"))}</td>
                 <td>${fmtDate(gv(n,"Date"))}</td>
                 <td>${gv(n,"Topic")}</td>
                 <td>${gv(n,"SubTopic","Sub Topic")}</td>
@@ -903,6 +1000,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         editingNoteId = nid;
         copyInEmails  = [];
         actionRows    = [];
+        removedActionIds = [];
         _oldNoteSnapshot = null;
         const isNew   = !nid;
         document.getElementById("modalTitle").textContent        = isNew ? "New Note" : "Edit Note";
@@ -948,7 +1046,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             actionRows = actions.filter(a => gv(a,"NoteID") === nid).map(a => ({
                 id:            gv(a,"ActionID"),
                 action:        gv(a,"Action"),
-                byDate:        gv(a,"By Date"),
+                byDate:        toInputDate(gv(a,"By Date")),
                 byMember:      gv(a,"By Member"),
                 byMemberEmail: gv(a,"By Member Email"),
                 status:        gv(a,"Status")
@@ -1111,33 +1209,49 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 
         return `<option value="">— Assign —</option>` +
             opts.map(m =>
-                `<option value="${m.name}" data-email="${m.email}" ${selected === m.name ? "selected" : ""}>${m.name}</option>`
+                `<option value="${escapeHtml(m.name)}" data-email="${escapeHtml(m.email)}" ${selected === m.name ? "selected" : ""}>${escapeHtml(m.name)}</option>`
             ).join("");
     }
+    const ICON_EDIT  = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+    const ICON_CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`;
+    const isDoneStatus = s => String(s || "").toLowerCase() === "done";
+
     function renderActionItems() {
         const container = document.getElementById("actionItems");
         if (!actionRows.length) { container.innerHTML = ""; return; }
         container.innerHTML = actionRows.map((a, i) => `
-            <div class="action-item" data-i="${i}">
+            <div class="action-item${isDoneStatus(a.status) ? " is-done" : ""}" data-i="${i}">
                 <input type="text" class="act-action" value="${(a.action||"").replace(/"/g,'&quot;')}" placeholder="Describe the action…">
                 <span class="action-pill-sep">·</span>
                 <input type="date" class="act-bydate" value="${a.byDate || ""}">
                 <span class="action-pill-sep">·</span>
                 <select class="act-bymember">${memberOptions(a.byMember||"")}</select>
-                <span style="font-size:10px; color:var(--foam-dim); padding:0 4px; border-radius:4px; background:rgba(255,255,255,0.06);">
-                    ${a.id ? 'Saved' : 'Draft'}
-                </span>
+                <span class="action-state">${isDoneStatus(a.status) ? 'Done' : (a.id ? 'Saved' : 'Draft')}</span>
+                ${a.id ? `<button class="icon-btn act-edit" data-i="${i}" title="Edit action" aria-label="Edit action">${ICON_EDIT}</button>` : ""}
+                ${a.byDate && !isDoneStatus(a.status) ? `<button class="icon-btn complete act-complete" data-i="${i}" title="Mark action complete" aria-label="Mark action complete">${ICON_CHECK}</button>` : ""}
                 <button class="action-remove" data-i="${i}" title="Remove">✕</button>
             </div>`
         ).join("");
 
         container.querySelectorAll(".action-remove").forEach(btn =>
-            btn.addEventListener("click", () => { actionRows.splice(+btn.dataset.i,1); renderActionItems(); })
+            btn.addEventListener("click", () => {
+                const [gone] = actionRows.splice(+btn.dataset.i, 1);
+                if (gone && gone.id) removedActionIds.push(gone.id);     // staged: applied on Save Note, discarded on Cancel
+                renderActionItems();
+            })
         );
         container.querySelectorAll(".action-item").forEach(row => {
             const i = +row.dataset.i;
             row.querySelector(".act-action").addEventListener("input", e => { actionRows[i].action = e.target.value; });
-            row.querySelector(".act-bydate").addEventListener("change", e => { actionRows[i].byDate = e.target.value; });
+            row.querySelector(".act-bydate").addEventListener("change", e => {
+                const had = !!actionRows[i].byDate;
+                actionRows[i].byDate = e.target.value;
+                if (had !== !!e.target.value) renderActionItems();   // show/hide the complete icon
+            });
+            const editBtn = row.querySelector(".act-edit");
+            if (editBtn) editBtn.addEventListener("click", () => openActionEditModal(actionRows[i].id));
+            const doneBtn = row.querySelector(".act-complete");
+            if (doneBtn) doneBtn.addEventListener("click", () => completeActionRow(i));
             row.querySelector(".act-bymember").addEventListener("change", e => {
                 const sel = e.target;
                 actionRows[i].byMember = sel.value;
@@ -1145,6 +1259,48 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 actionRows[i].byMemberEmail = opt ? (opt.dataset.email || "") : "";
             }); 
         });
+    }
+
+    function setRowField(row, key, val) {
+        const k = Object.keys(row).find(x => x.toLowerCase().trim() === key.toLowerCase()) || key;
+        row[k] = val;
+    }
+
+    // Refresh table counts/stats from in-memory data after a local change (no refetch)
+    function refreshViews() { renderStats(); renderTable(); renderActionsTable(); }
+
+    async function completeActionRow(i) {
+        const a = actionRows[i];
+        if (!a || !a.byDate || isDoneStatus(a.status)) return;
+        const prev = a.status;
+        a.status = "Done";
+        if (a.id) {                                   // saved action: persist immediately
+            try {
+                await updateSheet(DOMAIN.notes, "Actions", a.id, { Status: "Done" });
+                const rec = actions.find(x => gv(x,"ActionID") === a.id);
+                if (rec) setRowField(rec, "Status", "Done");
+                refreshViews();
+                AuditLog.load();
+            } catch (e) {
+                a.status = prev;
+                renderActionItems();
+                showModalStatus("Could not complete action: " + e.message, "error");
+                return;
+            }
+        }                                             // draft: saved with the note
+        renderActionItems();
+        maybePromptNoteComplete();
+    }
+
+    // After the last action is completed, offer to complete the note itself
+    function maybePromptNoteComplete() {
+        if (!editingNoteId) return;
+        const n = notes.find(x => gv(x,"NoteID") === editingNoteId);
+        if (!n || gv(n,"Status").toLowerCase() === "complete") return;
+        const real = actionRows.filter(a => a.action.trim());
+        if (!real.length || real.some(a => !a.id)) return;          // unsaved drafts: don't prompt
+        if (real.some(a => !isDoneStatus(a.status))) return;            // matches Mark Complete's own rule
+        document.getElementById("completeNoteModal").classList.add("open");
     }
 
     function addActionRow() {
@@ -1155,6 +1311,18 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     /* =========================================================
        SAVE NOTE
        ========================================================= */
+    // True if a saved action row differs from what is in the sheet (so it needs writing)
+    function actionChanged(a) {
+        const rec = actions.find(x => gv(x,"ActionID") === a.id);
+        if (!rec) return true;
+        const hasCol = k => Object.keys(rec).some(x => x.toLowerCase().trim() === k.toLowerCase());
+        if (gv(rec,"Action") !== a.action) return true;
+        if (toInputDate(gv(rec,"By Date")) !== toInputDate(a.byDate)) return true;
+        if (gv(rec,"By Member") !== (a.byMember || "")) return true;
+        if (hasCol("By Member Email") && gv(rec,"By Member Email") !== (a.byMemberEmail || "")) return true;
+        return (gv(rec,"Status") || "Open") !== (a.status || "Open");
+    }
+
     async function saveNote() {
         const date  = editingNoteId ? gv(notes.find(n => gv(n,"NoteID") === editingNoteId), "Date") : today();
         const topic = document.getElementById("fTopic").value.trim();
@@ -1182,20 +1350,22 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 Links:       document.getElementById("fLinks").value.trim()
             };
 
-            if (editingNoteId) {
-                await updateSheet(DOMAIN.notes, "Notes", editingNoteId, rowData);
-            } else {
+            // Build every write up front, then send them as ONE gateway request.
+            const ops = [];
+            const isNewNote = !editingNoteId;
+            if (isNewNote) {
                 rowData.CreatedAt = new Date().toISOString();
                 rowData.Status    = "Active";
-                await appendSheet(DOMAIN.notes, "Notes", rowData);
+                ops.push({ op: "append", domain: DOMAIN.notes, sheet: "Notes", rowData });
+            } else {
+                ops.push({ op: "update", domain: DOMAIN.notes, sheet: "Notes", hexKey: editingNoteId, updates: rowData });
             }
 
-            const newActions = [];
+            const newActions = [], changedActions = [];
             for (const a of actionRows) {
                 if (!a.action.trim()) continue;
-                const aid   = a.id || noteId();
                 const aData = {
-                    ActionID:          aid,
+                    ActionID:          a.id || noteId(),
                     NoteID:            nid,
                     Action:            a.action,
                     "By Date":         a.byDate,
@@ -1203,22 +1373,40 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                     "By Member Email": a.byMemberEmail || "",
                     Status:            a.status || "Open"
                 };
-
                 if (a.id) {
-                    await updateSheet(DOMAIN.notes, "Actions", a.id, aData);
+                    if (!actionChanged(a)) continue;           // nothing edited: no request needed
+                    changedActions.push(aData);
+                    ops.push({ op: "update", domain: DOMAIN.notes, sheet: "Actions", hexKey: a.id, updates: aData });
                 } else {
-                    // Corrected: Passed 3 arguments (domain, sheet, rowData)
-                    await appendSheet(DOMAIN.notes, "Actions", aData);
                     newActions.push(aData);
+                    ops.push({ op: "append", domain: DOMAIN.notes, sheet: "Actions", rowData: aData });
                 }
             }
 
-            if (newActions.length) await sendActionEmails(newActions, nid, topic, date);
+            // Saved actions removed in the modal: delete them (last, so earlier ops see stable rows)
+            const removed = [...new Set(removedActionIds)];
+            removed.forEach(id => ops.push({ op: "delete", domain: DOMAIN.notes, sheet: "Actions", hexKey: id }));
 
-            showModalStatus("Note and actions saved successfully.", "success");
-            await loadAll();
-            await AuditLog.load();
-            setTimeout(closeNoteModal, 800);
+            await batchWrite(ops);
+
+            // Reflect what was just saved locally so the UI doesn't wait on a refetch
+            if (isNewNote) notes.push({ ...rowData });
+            else { const n = notes.find(x => gv(x,"NoteID") === nid); if (n) Object.entries(rowData).forEach(([k,v]) => setRowField(n, k, v)); }
+            changedActions.forEach(aData => {
+                const rec = actions.find(x => gv(x,"ActionID") === aData.ActionID);
+                if (rec) Object.entries(aData).forEach(([k,v]) => setRowField(rec, k, v));
+            });
+            newActions.forEach(aData => actions.push({ ...aData }));
+            if (removed.length) actions = actions.filter(x => !removed.includes(gv(x,"ActionID")));
+            removedActionIds = [];
+            refreshViews();
+            populateMemberFilter();
+
+            closeNoteModal();
+            // Everything below is background work: the save has already succeeded.
+            if (newActions.length) Promise.resolve(sendActionEmails(newActions, nid, topic, date)).catch(() => {});
+            loadAll(true).catch(() => {});
+            Promise.resolve().then(() => AuditLog.load()).catch(() => {});
         } catch(e) {
             showModalStatus("Error saving: " + e.message, "error");
         } finally {
@@ -1356,6 +1544,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 <td style="color:${isOverdue ? "#ff6b6b" : "var(--foam)"}">${byDate ? fmtDate(byDate) : '<span style="color:var(--foam-dim)">—</span>'}</td>
                 <td>${noteTopic}</td>
                 <td>${noteDate}</td>
+                <td><button class="icon-btn edit-note" data-nid="${gv(a,"NoteID")}" title="Open note" aria-label="Open note">${ICON_EDIT}</button></td>
             </tr>`;
         }).join("");
 
@@ -1363,6 +1552,9 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 
         body.querySelectorAll("tr.clickable").forEach(tr =>
             tr.addEventListener("click", () => openActionEditModal(tr.dataset.aid))
+        );
+        body.querySelectorAll(".edit-note").forEach(btn =>
+            btn.addEventListener("click", e => { e.stopPropagation(); openNoteModal(btn.dataset.nid); })
         );
 
         lucide.createIcons();
@@ -1397,8 +1589,10 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 
         // Editable fields
         document.getElementById("aModalAction").value   = gv(a,"Action");
-        document.getElementById("aModalByDate").value   = gv(a,"By Date");
+        document.getElementById("aModalComment").value  = gv(a,"Comment");
+        document.getElementById("aModalByDate").value   = toInputDate(gv(a,"By Date"));
         document.getElementById("aModalStatus").value   = gv(a,"Status") || "Open";
+        document.getElementById("actionModalComplete").textContent = isDoneStatus(gv(a,"Status")) ? "Reopen" : "Mark Complete";
 
         // Member dropdown
         const memberSel = document.getElementById("aModalByMember");
@@ -1416,9 +1610,11 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         editingActionId = null;
     }
 
-    async function saveActionEdit() {
+    async function saveActionEdit(forceStatus) {
         if (!editingActionId) return;
         const action  = document.getElementById("aModalAction").value.trim();
+        const comment = document.getElementById("aModalComment").value.trim();
+        if (typeof forceStatus === "string") document.getElementById("aModalStatus").value = forceStatus;
         const byDate  = document.getElementById("aModalByDate").value;
         const status  = document.getElementById("aModalStatus").value;
         const sel     = document.getElementById("aModalByMember");
@@ -1452,16 +1648,26 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 ActionID:          editingActionId,
                 NoteID:            nid,
                 Action:            action,
+                Comment:           comment,
                 "By Date":         byDate,
                 "By Member":       byMember,
                 "By Member Email": byMemberEmail,
                 Status:            status
             };
             await updateSheet(DOMAIN.notes, "Actions", editingActionId, aData);
-            showAModalStatus("Saved.", "success");
-            await loadAll();
-            await AuditLog.load();
-            setTimeout(closeActionEditModal, 700);
+            if (a) Object.entries(aData).forEach(([k,v]) => setRowField(a, k, v));
+            refreshViews();
+            populateMemberFilter();
+            loadAll(true).catch(() => {});
+            Promise.resolve().then(() => AuditLog.load()).catch(() => {});
+            // Note modal open underneath? Pull the saved values into its action rows.
+            const row = actionRows.find(r => r.id === editingActionId);
+            if (row) {
+                Object.assign(row, { action, byDate, byMember, byMemberEmail, status });
+                renderActionItems();
+                maybePromptNoteComplete();
+            }
+            closeActionEditModal();
         } catch(e) {
             showAModalStatus("Error: " + e.message, "error");
         } finally {
@@ -1545,6 +1751,15 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         await loadAll(); btn.disabled = false; btn.textContent = "Refresh";
     });
     document.getElementById("notesSearch").addEventListener("input", renderTable);
+    document.getElementById("filterType").addEventListener("change", renderTable);
+    document.querySelector(".notes-table thead").addEventListener("click", e => {
+        const th = e.target.closest("th.sortable"); if (!th) return;
+        const key = th.dataset.sort;
+        noteSort = noteSort.key === key
+            ? { key, dir: noteSort.dir === "asc" ? "desc" : "asc" }
+            : { key, dir: key === "date" || key === "actions" || key === "attachments" ? "desc" : "asc" };
+        renderTable();
+    });
     document.getElementById("filterTopic").addEventListener("change", renderTable);
     document.getElementById("filterAction").addEventListener("change", renderTable);
     document.getElementById("noteModal").addEventListener("click", e => { if (e.target===e.currentTarget) closeNoteModal(); });
@@ -1558,8 +1773,16 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     // Action Edit Modal
     document.getElementById("actionModalClose").addEventListener("click", closeActionEditModal);
     document.getElementById("actionModalCancel").addEventListener("click", closeActionEditModal);
-    document.getElementById("actionModalSave").addEventListener("click", saveActionEdit);
+    document.getElementById("actionModalSave").addEventListener("click", () => saveActionEdit());
+    document.getElementById("actionModalComplete").addEventListener("click", () =>
+        saveActionEdit(document.getElementById("actionModalComplete").textContent === "Reopen" ? "Open" : "Done"));
     document.getElementById("actionEditModal").addEventListener("click", e => { if (e.target===e.currentTarget) closeActionEditModal(); });
+    document.getElementById("completeNoteCancel").addEventListener("click", () =>
+        document.getElementById("completeNoteModal").classList.remove("open"));
+    document.getElementById("completeNoteConfirm").addEventListener("click", () => {
+        document.getElementById("completeNoteModal").classList.remove("open");
+        document.getElementById("modalComplete").click();        // reuse the existing Mark Complete logic
+    });
     document.getElementById("modalComplete").addEventListener("click", async () => {
         const n = notes.find(x => gv(x,"NoteID") === editingNoteId);
         if (!n) return;

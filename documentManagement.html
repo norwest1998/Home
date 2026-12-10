@@ -1103,14 +1103,8 @@ document.getElementById("syncCloseBtn").addEventListener("click", () => {
     document.getElementById("syncModal").classList.remove("visible");
 });
 
-async function fetchAllDriveFilesRecursively(folderId, updateScanStatus) {
-    if (updateScanStatus) updateScanStatus("Scanning Drive folders...");
-    const d = await gwGet({ action: "listRecursive", folderId }, FILE_GATEWAY_URL);
-    return d.files || [];
-}
-
+// One server call: scan Drive, diff against the sheet, bulk-write new rows, patch renamed/moved, flag missing.
 async function syncDriveToSheet() {
-
     const modal = document.getElementById("syncModal");
     const spinner = document.getElementById("syncSpinner");
     const statusLabel = document.getElementById("syncStatusLabel");
@@ -1121,92 +1115,28 @@ async function syncDriveToSheet() {
     modal.classList.add("visible");
     spinner.style.display = "block";
     actions.style.display = "none";
-    progressBar.style.width = "0%";
-    statusLabel.textContent = "Scanning Google Drive...";
-    detailText.textContent = "Checking root folder and subfolders...";
+    progressBar.style.width = "30%";
+    statusLabel.textContent = "Syncing with Google Drive...";
+    detailText.textContent = "Scanning folders and updating the register...";
 
     try {
-        const driveFiles = await fetchAllDriveFilesRecursively(DOC_CONFIG.rootFolderId, (msg) => {
-            detailText.textContent = msg;
-        });
-
-        statusLabel.textContent = "Comparing with database...";
-        detailText.textContent = `Found ${driveFiles.length} total file(s) in Drive. Checking registered items...`;
-
-        await loadDocs();
-
-        const existingFileIds = new Set(DOCS.map(d => d.DriveFileId));
-        const missingFiles = driveFiles.filter(f => !existingFileIds.has(f.id));
-
-        if (missingFiles.length === 0) {
-            spinner.style.display = "none";
-            progressBar.style.width = "100%";
-            statusLabel.textContent = "All Files Up To Date!";
-            detailText.textContent = `All ${driveFiles.length} files in Google Drive are already registered.`;
-            actions.style.display = "flex";
-            return;
-        }
-
-        const total = missingFiles.length;
-        const who = prompt(`Found ${total} new file(s) in Drive. Enter your name for the change log:`) || "Auto Sync";
-        const now = new Date().toISOString();
-
-        for (let i = 0; i < total; i++) {
-            const file = missingFiles[i];
-            const countNum = i + 1;
-            const percent = Math.round((countNum / total) * 100);
-
-            progressBar.style.width = `${percent}%`;
-            statusLabel.textContent = `Syncing File ${countNum} of ${total} (${percent}%)`;
-            detailText.textContent = `Adding: "${file.name}"`;
-
-            const rowId = genRowId();
-            
-            await appendSheet(DOMAIN.documents, "Documents", {
-                RowID: rowId,
-                Title: file.name,
-                Category: file.category || "Root",
-                Keywords: "drive-sync",
-                DriveFileId: file.id,
-                DriveLink: file.webViewLink,
-                Version: 1,
-                Status: "Draft",
-                Owner: who,
-                LastModifiedBy: who,
-                LastModifiedDate: now,
-                ReviewedBy: "",
-                ReviewDate: "",
-                SignedOffBy: "",
-                SignOffDate: ""
-            });
-
-            await appendSheet(DOMAIN.documents, "DocumentVersions", {
-                RowID: genRowId(),
-                DocID: rowId,
-                Version: 1,
-                DriveFileId: file.id,
-                DriveLink: file.webViewLink,
-                ChangedBy: who,
-                ChangedDate: now,
-                Notes: "Auto-synced from Google Drive"
-            });
-        }
-
-        spinner.style.display = "none";
+        const r = await gw({ action: "syncDocs" });
         progressBar.style.width = "100%";
-        statusLabel.textContent = "Sync Complete!";
-        detailText.textContent = `Successfully added ${total} new file(s) to the Google Sheet database.`;
-        actions.style.display = "flex";
-
-        await loadDocs();
+        const miss = r.missing || [];
+        statusLabel.textContent = (r.added || r.updated || miss.length) ? "Sync Complete!" : "All Files Up To Date!";
+        detailText.innerHTML =
+            `Scanned ${r.scanned} file(s). Added ${r.added}, updated ${r.updated}.` +
+            (miss.length ? `<br><br>${miss.length} registered file(s) no longer in Drive${r.flagged ? " (marked Missing)" : ""}:<br>` +
+                miss.slice(0, 20).map(escapeHtml).join("<br>") + (miss.length > 20 ? `<br>…and ${miss.length - 20} more` : "") : "");
+        if (r.added || r.updated || (r.flagged && miss.length)) await loadDocs();
     } catch (err) {
-        spinner.style.display = "none";
         statusLabel.textContent = "Sync Failed";
         detailText.textContent = err.message;
+    } finally {
+        spinner.style.display = "none";
         actions.style.display = "flex";
     }
 }
-
 
     loadDocs();
     if(window.lucide)lucide.createIcons();
