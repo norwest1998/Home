@@ -1,3 +1,4 @@
+// Shared with smmc-AI "Race Results Automation/racingScores.js": keep the two files identical.
 const RacingScoring = (() => {
   const NON_SCORING = ["DNS", "DNF", "DSQ"];
   const norm = s => String(s == null ? "" : s).trim().toUpperCase();
@@ -123,5 +124,22 @@ const RacingScoring = (() => {
     return { winner: sid(f.winner), runnerUp: sid(f.winner) === sid(f.memberA) ? sid(f.memberB) : sid(f.memberA) };
   }
 
-  return { competitors, points, STAGES, cfgOf, matchPoints, rrSchedule, roundRobinTable, bracketSize, stageNames, knockoutFirstRound, knockoutNext, seriesTotals, champion };
+  // Final places: Final winner 1, runner-up 2, then losers of each earlier knockout stage share the next place
+  // (SF losers 3=, QF losers 5=, ...), then everyone else in round-robin order. Returns [{id, place}].
+  function placings(matches, table) {
+    const out = [], placed = new Set(), add = (ids, place) => ids.forEach(id => { if (id && !placed.has(id)) { placed.add(id); out.push({ id, place }); } });
+    const c = champion(matches);
+    if (c) {
+      add([c.winner], 1); add([c.runnerUp], 2);
+      STAGES.slice(0, -1).reverse().forEach(st => {
+        const losers = matches.filter(m => norm(m.stage) === st && isDone(m) && norm(m.status) !== "BYE")
+          .map(m => sid(m.winner) === sid(m.memberA) ? sid(m.memberB) : sid(m.memberA));
+        add(losers, placed.size + 1);
+      });
+    }
+    (table && table.rows || []).forEach(r => add([r.id], placed.size + 1));
+    return out;
+  }
+
+  return { competitors, points, STAGES, cfgOf, matchPoints, rrSchedule, roundRobinTable, bracketSize, stageNames, knockoutFirstRound, knockoutNext, seriesTotals, champion, placings };
 })();
