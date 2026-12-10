@@ -96,6 +96,11 @@ table.notes-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .icon-btn.complete:hover { color: var(--glow); }
 .action-item.is-done .act-action { text-decoration: line-through; opacity: .6; }
 .action-state { font-size:10px; color:var(--foam-dim); padding:0 4px; border-radius:4px; background:rgba(255,255,255,0.06); }
+.type-cell { width: 34px; padding-right: 0 !important; }
+.type-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px;
+    background: rgba(255,255,255,0.06); color: var(--foam-dim); }
+.type-icon.notice { color: var(--glow); }
+.type-icon.fault  { color: #ffb347; }
 .notes-table td {
     padding: 8px 10px; border-bottom: 1px solid var(--glass-border);
     color: var(--foam); vertical-align: top;
@@ -427,6 +432,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                     <option value="">All Types</option>
                     <option value="Note">Note</option>
                     <option value="Notice">Notice</option>
+                    <option value="Fault Log">Fault Log</option>
                 </select>
                 <select class="glass-select" id="filterTopic">
                     <option value="">All Topics</option>
@@ -443,6 +449,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 <table class="notes-table">
                     <thead>
                         <tr>
+                            <th style="width:34px;"></th>
                             <th class="sortable" data-sort="date">Date<span class="sort-ind"></span></th>
                             <th class="sortable" data-sort="topic">Topic<span class="sort-ind"></span></th>
                             <th class="sortable" data-sort="subtopic">Sub Topic<span class="sort-ind"></span></th>
@@ -489,7 +496,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 </div>
             </div>  
             <div class="form-row triple">
-                <div class="form-group"><label>Type</label><select id="fType"><option>Note</option><option>Notice</option></select></div>
+                <div class="form-group"><label>Type</label><select id="fType"><option>Note</option><option>Notice</option><option>Fault Log</option></select></div>
                 <div class="form-group"><label>Publish Date</label><input type="date" id="fPubDate"></div>
                 <div class="form-group"><label>Publish Days</label><input type="number" min="1" id="fPubDays" placeholder="blank = no expiry"></div>
             </div>
@@ -808,7 +815,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     async function loadAll(quiet = false) {
         if (!quiet) {
             document.getElementById("notesBody").innerHTML =
-                `<tr class="spinner-row"><td colspan="7"><span class="spinner"></span> Loading notes…</td></tr>`;
+                `<tr class="spinner-row"><td colspan="9"><span class="spinner"></span> Loading notes…</td></tr>`;
             document.getElementById("notesEmpty").style.display = "none";
             ["stat-total","stat-topics","stat-actions","stat-overdue","stat-this-month","stat-attachments"]
                 .forEach(id => document.getElementById(id).innerHTML = `<span class="spinner"></span>`);
@@ -833,7 +840,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             if (quiet) return;
             notes = []; topics = []; actions = []; members = [];
             document.getElementById("notesBody").innerHTML =
-                `<tr class="spinner-row"><td colspan="7" style="color:#ff6b6b;">Failed to load. Check connection./nError: ${e.message}</td></tr>`;
+                `<tr class="spinner-row"><td colspan="9" style="color:#ff6b6b;">Failed to load. Check connection./nError: ${e.message}</td></tr>`;
             return;
         }
 
@@ -917,6 +924,19 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         });
     }
 
+    const TYPE_ICONS = {
+        "note":      { cls: "note",   label: "Note",
+            svg: `<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>` },
+        "notice":    { cls: "notice", label: "Notice",
+            svg: `<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>` },
+        "fault log": { cls: "fault",  label: "Fault Log",
+            svg: `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>` }
+    };
+    function noteTypeIcon(type) {
+        const t = TYPE_ICONS[String(type || "Note").trim().toLowerCase()] || TYPE_ICONS["note"];
+        return `<span class="type-icon ${t.cls}" title="${t.label}" role="img" aria-label="${t.label}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.svg}</svg></span>`;
+    }
+
     function renderTable() {
         const q       = document.getElementById("notesSearch").value.trim().toLowerCase();
         const typeF   = document.getElementById("filterType").value;
@@ -951,6 +971,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             const attachCount = gv(n,"Attachments").split(",").filter(s => s.trim()).length;
             const notePreview = gv(n,"Note").slice(0,80) + (gv(n,"Note").length > 80 ? "…" : "");
             return `<tr class="clickable" data-id="${nid}">
+                <td class="type-cell">${noteTypeIcon(gv(n,"Type"))}</td>
                 <td>${fmtDate(gv(n,"Date"))}</td>
                 <td>${gv(n,"Topic")}</td>
                 <td>${gv(n,"SubTopic","Sub Topic")}</td>
