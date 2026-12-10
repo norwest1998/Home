@@ -781,7 +781,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 fetchSheet(DOMAIN.notes, "Notes"),
                 fetchSheet(DOMAIN.notes, "Topics"),
                 fetchSheet(DOMAIN.notes, "Actions"),
-                fetchSheet(DOMAIN.members, "Members").catch(() => [])
+                fetchSheet(DOMAIN.members, "Members").catch(e => { console.warn("Members load failed:", e); return []; })
             ]);
             // Filter active members — boolean TRUE or string "TRUE"
             members = members.filter(m => {
@@ -948,7 +948,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             actionRows = actions.filter(a => gv(a,"NoteID") === nid).map(a => ({
                 id:            gv(a,"ActionID"),
                 action:        gv(a,"Action"),
-                byDate:        gv(a,"By Date"),
+                byDate:        toInputDate(gv(a,"By Date")),
                 byMember:      gv(a,"By Member"),
                 byMemberEmail: gv(a,"By Member Email"),
                 status:        gv(a,"Status")
@@ -1111,7 +1111,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 
         return `<option value="">— Assign —</option>` +
             opts.map(m =>
-                `<option value="${m.name}" data-email="${m.email}" ${selected === m.name ? "selected" : ""}>${m.name}</option>`
+                `<option value="${escapeHtml(m.name)}" data-email="${escapeHtml(m.email)}" ${selected === m.name ? "selected" : ""}>${escapeHtml(m.name)}</option>`
             ).join("");
     }
     function renderActionItems() {
