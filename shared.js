@@ -445,4 +445,4 @@ _acctCss.textContent = `
 .acct-card div{margin:3px 0}
 .acct-card span{display:inline-block;width:56px;opacity:.6}
 .acct-card a{display:block;margin-top:8px;color:#ff8b8b;font-size:12px}`;
-document.head.appendChild(_acctCss);s
+document.head.appendChild(_acctCss);
