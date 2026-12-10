@@ -750,6 +750,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     let editingNoteId = null;
     let copyInEmails  = [];
     let actionRows    = [];
+    let removedActionIds = [];   // saved actions removed in the modal; deleted from the sheet on Save Note
     let _oldNoteSnapshot = null; // captures pre-edit state for audit diff
 
     /* =========================================================
@@ -979,6 +980,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         editingNoteId = nid;
         copyInEmails  = [];
         actionRows    = [];
+        removedActionIds = [];
         _oldNoteSnapshot = null;
         const isNew   = !nid;
         document.getElementById("modalTitle").textContent        = isNew ? "New Note" : "Edit Note";
@@ -1212,7 +1214,11 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         ).join("");
 
         container.querySelectorAll(".action-remove").forEach(btn =>
-            btn.addEventListener("click", () => { actionRows.splice(+btn.dataset.i,1); renderActionItems(); })
+            btn.addEventListener("click", () => {
+                const [gone] = actionRows.splice(+btn.dataset.i, 1);
+                if (gone && gone.id) removedActionIds.push(gone.id);     // staged: applied on Save Note, discarded on Cancel
+                renderActionItems();
+            })
         );
         container.querySelectorAll(".action-item").forEach(row => {
             const i = +row.dataset.i;
@@ -1357,6 +1363,10 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 }
             }
 
+            // Saved actions removed in the modal: delete them (last, so earlier ops see stable rows)
+            const removed = [...new Set(removedActionIds)];
+            removed.forEach(id => ops.push({ op: "delete", domain: DOMAIN.notes, sheet: "Actions", hexKey: id }));
+
             await batchWrite(ops);
 
             // Reflect what was just saved locally so the UI doesn't wait on a refetch
@@ -1367,6 +1377,8 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 if (rec) Object.entries(aData).forEach(([k,v]) => setRowField(rec, k, v));
             });
             newActions.forEach(aData => actions.push({ ...aData }));
+            if (removed.length) actions = actions.filter(x => !removed.includes(gv(x,"ActionID")));
+            removedActionIds = [];
             refreshViews();
             populateMemberFilter();
 
