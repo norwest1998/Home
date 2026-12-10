@@ -44,7 +44,7 @@ table.rm-table { width:100%; border-collapse:collapse; font-size:12.5px; }
     <div class="toolbar">
         <select class="glass-select" id="serSel"></select>
         <button class="btn btn-ghost" id="reloadBtn" style="padding:5px 12px;font-size:11px;">Refresh</button>
-        <button class="btn btn-ghost ro-hide" id="syncBtn" style="padding:5px 12px;font-size:11px;">Sync series points</button>
+        <button class="btn btn-ghost ro-hide" id="publishBtn" style="padding:5px 12px;font-size:11px;">Publish results</button>
     </div>
     <div id="msg"></div>
     <div id="actions" class="toolbar"></div>
@@ -129,7 +129,7 @@ function render() {
         if (!rr.length) acts.push(`<button class="btn btn-primary" data-a="genRR" ${frozen && ids.length > 1 ? "" : "disabled"}>Generate round robin (${ids.length > 1 ? RS.rrSchedule(ids, rrCfg.cycles).length : 0} matches)</button>`);
         if (rrDone && !ko.length && koCfg && !T.unresolved.length) acts.push(`<button class="btn btn-primary" data-a="genKO">Generate knockout (top ${Math.min(koCfg.advance, ids.length)})</button>`);
         const nx = nextStage(ko); if (nx) acts.push(`<button class="btn btn-primary" data-a="next" data-st="${nx}">Generate ${nx}</button>`);
-        if (champ) acts.push(`<button class="btn btn-primary" data-a="final">Finalise series</button>`);
+        if (champ) acts.push(`<button class="btn btn-primary" data-a="final">Finalise and publish</button>`);
     }
     $("actions").innerHTML = acts.join("");
 
@@ -225,21 +225,24 @@ async function setResult(matchId, val) {
     await run(async () => { await updateSheet(R, "Matches", matchId, upd); Object.assign(m, upd); });
 }
 
-async function syncPoints(extra) {
-    const totals = RS.seriesTotals(matches, rrCfg, koCfg || {});
-    const ent = entries.filter(e => gv(e, "SeriesID") === selId && gv(e, "Season") === SEASON && gv(e, "Status").toLowerCase() === "entered");
-    for (const [i, e] of ent.entries()) {
-        say(`<span class="spinner"></span> Updating series points ${i + 1}/${ent.length}…`);
-        await updateSheet(R, "SeriesEntries", gv(e, "EntryID"), { SeriesPoints: totals[gv(e, "MemberID")] || 0 });
-    }
-    if (extra) await updateSheet(R, "Series", selId, extra);
+// Server re-scores and publishes: Overall workbook, series points; when final also winner, Event Data and Facebook.
+let pubNote = null;
+const showPub = () => { if (pubNote) say(pubNote, "ok"); pubNote = null; };   // run() re-renders notices; show the publish result after it
+async function publish() {
+    pubNote = null;
+    say('<span class="spinner"></span> Publishing results…');
+    const r = await gw({ action: "publishMatches", seriesId: selId, season: SEASON });
+    if (r.status !== "success") throw new Error(r.message || "Publish failed");
+    const s = r.summary;
+    pubNote = (`${s.status} results published${s.unresolvedTies ? ` (${s.unresolvedTies} unresolved tie(s))` : ""}.
+        <a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(s.bookId)}" target="_blank" rel="noopener">Open results</a>`);
 }
 
 /* ---------- events ---------- */
 $("serSel").addEventListener("change", e => { selId = e.target.value; history.replaceState(null, "", "?series=" + encodeURIComponent(selId)); reload(); });
 $("reloadBtn").addEventListener("click", () => reload());
 async function reload() { await load(); }
-$("syncBtn").addEventListener("click", () => run(async () => { await syncPoints(); say("Series points updated.", "ok"); }));
+$("publishBtn").addEventListener("click", () => run(async () => { if (confirm("Publish match racing results for this series?")) await publish(); }).then(showPub));
 
 document.addEventListener("change", e => {
     if (e.target.dataset.m) setResult(e.target.dataset.m, e.target.value);
@@ -274,11 +277,10 @@ document.addEventListener("click", e => {
         await addMatches(pairs);
     });
     if (a === "final") run(async () => {
-        const c = RS.champion(matches), tot = RS.seriesTotals(matches, rrCfg, koCfg || {});
-        if (!confirm(`Record ${memberName(c.winner)} as series winner and write series points?`)) return;
-        await syncPoints({ SeriesWinner: c.winner, RunnerUp: c.runnerUp, WinnerPoints: tot[c.winner] || 0 });
-        say("Series finalised.", "ok");
-    });
+        const c = RS.champion(matches);
+        if (!confirm(`Record ${memberName(c.winner)} as series winner and publish final results?`)) return;
+        await publish();
+    }).then(showPub);
 });
 
 if (window.lucide) lucide.createIcons();
