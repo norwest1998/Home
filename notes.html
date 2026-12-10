@@ -803,14 +803,17 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     /* =========================================================
        LOAD ALL
        ========================================================= */
-    async function loadAll() {
-        document.getElementById("notesBody").innerHTML =
-            `<tr class="spinner-row"><td colspan="7"><span class="spinner"></span> Loading notes…</td></tr>`;
-        document.getElementById("notesEmpty").style.display = "none";
-        ["stat-total","stat-topics","stat-actions","stat-overdue","stat-this-month","stat-attachments"]
-            .forEach(id => document.getElementById(id).innerHTML = `<span class="spinner"></span>`);
-        document.getElementById("filterTopic").innerHTML = `<option>Loading…</option>`;
-        document.getElementById("fTopic").innerHTML = `<option>Loading…</option>`;
+    // quiet = background refresh: no spinners, and a failed refresh keeps what is already on screen
+    async function loadAll(quiet = false) {
+        if (!quiet) {
+            document.getElementById("notesBody").innerHTML =
+                `<tr class="spinner-row"><td colspan="7"><span class="spinner"></span> Loading notes…</td></tr>`;
+            document.getElementById("notesEmpty").style.display = "none";
+            ["stat-total","stat-topics","stat-actions","stat-overdue","stat-this-month","stat-attachments"]
+                .forEach(id => document.getElementById(id).innerHTML = `<span class="spinner"></span>`);
+            document.getElementById("filterTopic").innerHTML = `<option>Loading…</option>`;
+            document.getElementById("fTopic").innerHTML = `<option>Loading…</option>`;
+        }
 
         try {
             [notes, topics, actions, members] = await Promise.all([
@@ -826,6 +829,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             }).filter(m => gv(m,"MemberName","Member", "Membername","name","membername"));
         } catch(e) {
             console.error("Load error:", e);
+            if (quiet) return;
             notes = []; topics = []; actions = []; members = [];
             document.getElementById("notesBody").innerHTML =
                 `<tr class="spinner-row"><td colspan="7" style="color:#ff6b6b;">Failed to load. Check connection./nError: ${e.message}</td></tr>`;
@@ -1281,6 +1285,18 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
     /* =========================================================
        SAVE NOTE
        ========================================================= */
+    // True if a saved action row differs from what is in the sheet (so it needs writing)
+    function actionChanged(a) {
+        const rec = actions.find(x => gv(x,"ActionID") === a.id);
+        if (!rec) return true;
+        const hasCol = k => Object.keys(rec).some(x => x.toLowerCase().trim() === k.toLowerCase());
+        if (gv(rec,"Action") !== a.action) return true;
+        if (toInputDate(gv(rec,"By Date")) !== toInputDate(a.byDate)) return true;
+        if (gv(rec,"By Member") !== (a.byMember || "")) return true;
+        if (hasCol("By Member Email") && gv(rec,"By Member Email") !== (a.byMemberEmail || "")) return true;
+        return (gv(rec,"Status") || "Open") !== (a.status || "Open");
+    }
+
     async function saveNote() {
         const date  = editingNoteId ? gv(notes.find(n => gv(n,"NoteID") === editingNoteId), "Date") : today();
         const topic = document.getElementById("fTopic").value.trim();
@@ -1308,20 +1324,22 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 Links:       document.getElementById("fLinks").value.trim()
             };
 
-            if (editingNoteId) {
-                await updateSheet(DOMAIN.notes, "Notes", editingNoteId, rowData);
-            } else {
+            // Build every write up front, then send them as ONE gateway request.
+            const ops = [];
+            const isNewNote = !editingNoteId;
+            if (isNewNote) {
                 rowData.CreatedAt = new Date().toISOString();
                 rowData.Status    = "Active";
-                await appendSheet(DOMAIN.notes, "Notes", rowData);
+                ops.push({ op: "append", domain: DOMAIN.notes, sheet: "Notes", rowData });
+            } else {
+                ops.push({ op: "update", domain: DOMAIN.notes, sheet: "Notes", hexKey: editingNoteId, updates: rowData });
             }
 
-            const newActions = [];
+            const newActions = [], changedActions = [];
             for (const a of actionRows) {
                 if (!a.action.trim()) continue;
-                const aid   = a.id || noteId();
                 const aData = {
-                    ActionID:          aid,
+                    ActionID:          a.id || noteId(),
                     NoteID:            nid,
                     Action:            a.action,
                     "By Date":         a.byDate,
@@ -1329,22 +1347,34 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                     "By Member Email": a.byMemberEmail || "",
                     Status:            a.status || "Open"
                 };
-
                 if (a.id) {
-                    await updateSheet(DOMAIN.notes, "Actions", a.id, aData);
+                    if (!actionChanged(a)) continue;           // nothing edited: no request needed
+                    changedActions.push(aData);
+                    ops.push({ op: "update", domain: DOMAIN.notes, sheet: "Actions", hexKey: a.id, updates: aData });
                 } else {
-                    // Corrected: Passed 3 arguments (domain, sheet, rowData)
-                    await appendSheet(DOMAIN.notes, "Actions", aData);
                     newActions.push(aData);
+                    ops.push({ op: "append", domain: DOMAIN.notes, sheet: "Actions", rowData: aData });
                 }
             }
 
-            if (newActions.length) await sendActionEmails(newActions, nid, topic, date);
+            await batchWrite(ops);
 
-            showModalStatus("Note and actions saved successfully.", "success");
-            await loadAll();
-            await AuditLog.load();
-            setTimeout(closeNoteModal, 800);
+            // Reflect what was just saved locally so the UI doesn't wait on a refetch
+            if (isNewNote) notes.push({ ...rowData });
+            else { const n = notes.find(x => gv(x,"NoteID") === nid); if (n) Object.entries(rowData).forEach(([k,v]) => setRowField(n, k, v)); }
+            changedActions.forEach(aData => {
+                const rec = actions.find(x => gv(x,"ActionID") === aData.ActionID);
+                if (rec) Object.entries(aData).forEach(([k,v]) => setRowField(rec, k, v));
+            });
+            newActions.forEach(aData => actions.push({ ...aData }));
+            refreshViews();
+            populateMemberFilter();
+
+            closeNoteModal();
+            // Everything below is background work: the save has already succeeded.
+            if (newActions.length) Promise.resolve(sendActionEmails(newActions, nid, topic, date)).catch(() => {});
+            loadAll(true).catch(() => {});
+            Promise.resolve().then(() => AuditLog.load()).catch(() => {});
         } catch(e) {
             showModalStatus("Error saving: " + e.message, "error");
         } finally {
@@ -1593,9 +1623,11 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 Status:            status
             };
             await updateSheet(DOMAIN.notes, "Actions", editingActionId, aData);
-            showAModalStatus("Saved.", "success");
-            await loadAll();
-            await AuditLog.load();
+            if (a) Object.entries(aData).forEach(([k,v]) => setRowField(a, k, v));
+            refreshViews();
+            populateMemberFilter();
+            loadAll(true).catch(() => {});
+            Promise.resolve().then(() => AuditLog.load()).catch(() => {});
             // Note modal open underneath? Pull the saved values into its action rows.
             const row = actionRows.find(r => r.id === editingActionId);
             if (row) {
@@ -1603,7 +1635,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
                 renderActionItems();
                 maybePromptNoteComplete();
             }
-            setTimeout(closeActionEditModal, 700);
+            closeActionEditModal();
         } catch(e) {
             showAModalStatus("Error: " + e.message, "error");
         } finally {

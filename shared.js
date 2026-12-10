@@ -265,16 +265,38 @@ async function registerSchema(domain, sheetName, rows) {
     }
 }
 
+function warnGateway(data) { (data && data.warnings || []).forEach(w => console.warn("Gateway:", w)); }
+
 async function updateSheet(domain, sheetName, hexKey, updates) {
-    await gw({ action: "update", domain: domain, sheet: sheetName, hexKey: hexKey, update: updates });
+    warnGateway(await gw({ action: "update", domain: domain, sheet: sheetName, hexKey: hexKey, update: updates }));
     localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
     return true;
 }
 
 async function appendSheet(domain, sheetName, rowData) {
-    await gw({ action: "append", domain: domain, sheet: sheetName, rowData: rowData });
+    warnGateway(await gw({ action: "append", domain: domain, sheet: sheetName, rowData: rowData }));
     localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
     return true;
+}
+
+// Several writes in ONE gateway request. ops: [{ op:"append"|"update"|"delete", domain, sheet, hexKey?, rowData?, updates? }]
+// Runs in order, stops at the first failure (earlier ops stay applied). If the gateway predates batchWrite it
+// answers exactly "Forbidden" before running anything, so we fall back to one request per op.
+async function batchWrite(ops) {
+    try {
+        const data = await gw({ action: "batchWrite", ops: ops });
+        warnGateway(data);
+        localStorage.removeItem(ADMIN_CACHE_KEY);
+        return data;
+    } catch (e) {
+        if (e.message !== "Forbidden") throw e;
+        for (const o of ops) {
+            if (o.op === "append")      await appendSheet(o.domain, o.sheet, o.rowData);
+            else if (o.op === "update") await updateSheet(o.domain, o.sheet, o.hexKey, o.updates);
+            else if (o.op === "delete") await deleteRow(o.domain, o.sheet, o.hexKey);
+        }
+        return { success: true, completed: ops.length, fallback: true };
+    }
 }
 
 async function deleteRow(domain, sheetName, hexKey) {    
