@@ -1108,7 +1108,6 @@ function hasSession(){
   try { const u = JSON.parse(localStorage.getItem('SMMC_USER') || 'null');
         return !!localStorage.getItem(TOKEN_KEY) && !!u && u.exp > Date.now(); } catch(e){ return false; }
 }
-const CLB_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwvTsLbXwjZzJJj4BqKdG_QIea-iDnLVfPf0zx7doRZ2RwcIwmEzdm_C_Xxt7g6lo-J/exec";
 const CAL_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxh7FmiPU34XJy6hnP-uR3AMfEuApD0fqBDs9fXnkRPYFKgQ-6gv8hapY1aOdeuLuO6ZA/exec";
 
 let EVENTS = [];
