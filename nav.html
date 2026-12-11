@@ -8,6 +8,10 @@
         <i class="nav-icon" data-lucide="folder-key" color="#b41d1d"></i>
         <p style="color:#b41d1d;"><strong>Restricted Area</strong></p>
     </a>
+    <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"
+        onclick="this.setAttribute('aria-expanded', document.getElementById('nav-links').classList.toggle('nav-open'))">
+        <i data-lucide="menu">☰</i>
+    </button>
     <ul class="nav-links" id="nav-links">
         <!-- Populated by Nav.init() -->
     </ul>

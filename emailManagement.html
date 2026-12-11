@@ -110,6 +110,8 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
 /* ── Compose Grid & Cards ── */
 .compose-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start;}
 @media(max-width:850px){.compose-grid{grid-template-columns:1fr;}}
+.form-row--label{grid-template-columns:150px 1fr;}
+@media(max-width:600px){.form-row--label{grid-template-columns:1fr;}}
 .compose-col{display:flex;flex-direction:column;gap:20px;min-width:0;}
 .compose-col-right{position:sticky;top:20px;}
 .compose-card{background:var(--glass-fill);border:1px solid var(--glass-border);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:18px;}
@@ -347,7 +349,7 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
             <div style="font-size:11px;color:var(--foam-dim);margin-top:2px;">Applies default subject, body, and specific recipients.</div>
           </div>
 
-          <div class="form-row" style="grid-template-columns: 150px 1fr;">
+          <div class="form-row form-row--label">
             <div class="form-group">
               <label class="compose-lbl">Subject Prefix</label>
               <select id="subjectPrefix" class="glass-select">
