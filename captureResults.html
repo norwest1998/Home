@@ -1536,15 +1536,21 @@ const SYNC = { rev: 0, t: null, beat: null, takeover: false, lost: false };
 
 function viewSnapshot(){
   const ev = state.event, n = state.races.length;
-  const st = n ? computeStandings(state.entries, state.races) : [];
+  const st = n ? computeStandings() : [];
   const hc = ev.hcapRule ? hcapStart(n) : null;                       // handicaps going into the next race
   const pr = state.races[n-1];
   const last = hc && pr && isHcapRace(pr.raceNumber)
     ? raceHcaps(pr.positions, hcapStart(n-1), pr.raceNumber, pr.positions.length) : null;
-  const order = n ? st : state.entries.map(e => ({ boatId:e.boatId, sailNo:e.sailNo, member:e.member, raceScores:[], net:0, pos:null }));
+  const order = n && st.length ? st : state.entries.map(e => ({ boatId:e.boatId, sailNo:e.sailNo, member:e.member, raceScores:[], net:0, pos:null }));
   return { title: ev.regattaName, date: ev.regattaDate, status: state.sent ? 'sent' : 'live', races: n, handicaps: !!hc,
     rows: order.map(s => ({ pos:s.pos, sail:s.sailNo, member:s.member, net:n ? s.net : null,
       scores: s.raceScores.map(r => r.code || r.points), hcap: hc ? hc[s.boatId] : null, adj: last ? last[s.boatId].adj : 0 })) };
+}
+
+/** Re-sends the draft so the spectator view carries the official scores once they arrive. */
+function publishView(){
+  if(state.practice || !state.event || SYNC.lost) return;
+  clearTimeout(SYNC.t); SYNC.t = setTimeout(pushDraft, 800);
 }
 
 async function pushDraft(){
@@ -1596,63 +1602,68 @@ function showToast(msg){
   showToast._t = setTimeout(()=> t.classList.remove('show'), 2200);
 }
 
-/* ============ SCORING ENGINE ============ */
-function dropsForRaceCount(n){
-  if(n < 4) return 0;
-  let drops = 1;
-  let threshold = 8;
-  while(n >= threshold){ drops++; threshold += 8; }
-  return drops;
+/* ============ SCORING (official engine) ============
+ * Nothing is scored on this page. Standings come from the Race Results engine (RRA 'scorePreview' through
+ * fileGateway), the same code that scores the uploaded results file, so the series' format, discards,
+ * high/low point, weights, RO averaging and A8 tie-breaks always match the official results.
+ * computeStandings() returns the latest official standings and asks the server again when the races change.
+ */
+const SCORES = { key: '', rows: [], busy: '', error: '' };
+
+function scoresKey(){
+  return JSON.stringify([state.event && state.event.id, state.entries.map(e => e.boatId), state.races]);
 }
 
-function computeStandings(entries, races){
-  const n = entries.length;
-  const results = entries.map(e => {
-    const raceScores = races.map(r => {
-      if(r.raceRO && r.raceRO === e.boatId) return { race: r.raceNumber, points: null, code: 'RO' };
-      const posIdx = r.positions.indexOf(e.boatId);
-      if(posIdx >= 0) return { race: r.raceNumber, points: posIdx+1, code: null };
-      if(r.dns.includes(e.boatId)) return { race: r.raceNumber, points: n+1, code: 'DNS' };
-      if(r.dnf.includes(e.boatId)) return { race: r.raceNumber, points: n+1, code: 'DNF' };
-      return { race: r.raceNumber, points: null, code: 'BYE' };
+function computeStandings(){
+  const key = scoresKey();
+  if(SCORES.key !== key && SCORES.busy !== key) refreshStandings(key);
+  return SCORES.rows;
+}
+
+async function refreshStandings(key){
+  SCORES.busy = key;
+  try{
+    const res = await gw({ action: 'scorePreview', rawData: buildExportObject() }, FILE_GATEWAY_URL);
+    if(res.error) throw new Error(res.error);
+    SCORES.rows = (res.standings || []).map(s => {
+      const raceScores = s.races.map(r => ({ race: r.race, points: r.points, code: r.code === 'BYE' ? 'BYE' : r.code, discarded: !!r.discarded }));
+      return { pos: s.rank, boatId: s.boatId, sailNo: s.sailNo, member: s.member, net: s.net, total: s.gross, adj: s.adj,
+               raceScores, discardSet: new Set(raceScores.filter(r => r.discarded)), drops: res.discards };
     });
-    const counted = raceScores.filter(rs => rs.points !== null);  
-    const totalRaces = counted.length;
-    const drops = dropsForRaceCount(totalRaces);
-    const sortedDesc = [...counted].sort((a,b) => b.points - a.points);
-    const discardSet = new Set();
-    for(let i=0;i<drops && i<sortedDesc.length;i++) discardSet.add(sortedDesc[i]);
-    const net = counted.reduce((sum, rs) => discardSet.has(rs) ? sum : sum + rs.points, 0);
-    const total = counted.reduce((sum, rs) => sum + rs.points, 0);
-    return { boatId: e.boatId, sailNo: e.sailNo, member: e.member, raceScores, discardSet, net, total, drops };
-  });
-
-  function tieBreak(a, b){
-    const ap = a.raceScores.filter(r=>r.points!==null).map(r=>r.points).sort((x,y)=>x-y);
-    const bp = b.raceScores.filter(r=>r.points!==null).map(r=>r.points).sort((x,y)=>x-y);
-    const len = Math.max(ap.length, bp.length);
-    for(let i=0;i<len;i++){
-      const av = ap[i] ?? Infinity, bv = bp[i] ?? Infinity;
-      if(av !== bv) return av - bv;
-    }
-    const aLast = [...a.raceScores].reverse().find(r=>r.points!==null);
-    const bLast = [...b.raceScores].reverse().find(r=>r.points!==null);
-    const av2 = aLast ? aLast.points : Infinity, bv2 = bLast ? bLast.points : Infinity;
-    return av2 - bv2;
+    SCORES.error = '';
+  }catch(e){
+    console.warn('Official scoring unavailable:', e);
+    SCORES.error = e.message || String(e);
+  }finally{
+    if(SCORES.busy === key){ SCORES.key = key; SCORES.busy = ''; }   // a newer request owns the flag otherwise
+    // Redraw only where standings show; never mid-race (the boat order would move under the scorer's finger)
+    const showsScores = state.overlay === 'results' || (!state.overlay && !(state.draft && state.draft.started));
+    if(state.event && showsScores) render();
+    if(state.event && !SCORES.error) publishView();   // spectators get the official standings too
   }
+}
 
-  results.sort((a,b) => (a.net - b.net) || tieBreak(a,b));
-  results.forEach((r,i) => r.pos = i+1);
-  return results;
+/** Official standings for the races as they stand now, waiting for the server if needed (AI report). */
+async function officialStandings(){
+  const key = scoresKey();
+  if(SCORES.key !== key) await refreshStandings(key);
+  if(SCORES.error) throw new Error('Official scoring unavailable: ' + SCORES.error);
+  return SCORES.rows;
 }
 
 function currentStandingsOrder(){
-  // returns boatIds ordered by current standing (best first); before any race, by sail number asc
-  if(state.races.length === 0){
-    return [...state.entries].sort((a,b)=> Number(a.sailNo)-Number(b.sailNo)).map(e=>e.boatId);
-  }
-  const standings = computeStandings(state.entries, state.races);
-  return standings.map(s=>s.boatId);
+  // boatIds by official standing (best first); before any race, or while scores load, by sail number
+  const bySail = [...state.entries].sort((a,b)=> Number(a.sailNo)-Number(b.sailNo)).map(e=>e.boatId);
+  if(state.races.length === 0) return bySail;
+  const ranked = computeStandings().map(s => s.boatId);
+  return ranked.concat(bySail.filter(id => ranked.indexOf(id) < 0));
+}
+
+/** Pre-send check with the official validator (fileGateway 'validateResults'). Returns { ok, errors }. */
+async function validateResultsViaGateway(rawData){
+  const res = await gw({ action: 'validateResults', rawData }, FILE_GATEWAY_URL);
+  if(res.error) throw new Error(res.error);
+  return res;
 }
 
 
@@ -2228,7 +2239,8 @@ function renderScoresheet(){
 
 function renderResultsTable(){
   if(state.races.length === 0) return `<div class="empty-note">No races captured yet.</div>`;
-  const standings = computeStandings(state.entries, state.races);
+  const standings = computeStandings();
+  if(!standings.length) return `<div class="empty-note">${SCORES.error ? 'Official scoring is unavailable: ' + escapeHTML(SCORES.error) : 'Scoring…'}</div>`;
   const raceCount = state.races.length;
   let head = `<th>Pos</th><th class="name-cell">Sail</th><th class="name-cell">Name</th><th>Net</th>`;
   for(let i=1;i<=raceCount;i++) head += `<th>R${i}</th>`;
@@ -2261,7 +2273,9 @@ function renderResultsTable(){
   }).join('');
 
   return `<div class="table-scroll"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="helper-note">Low-point scoring: DNS/DNF score entries+1. RO (race officer) excludes a sailor from that race entirely. Drops: 1 after race 4, 2 after race 8, +1 every 8 races thereafter. Ties broken by countback (most bettered places, then most recent race).</div>`;
+  <div class="helper-note">${SCORES.error
+    ? 'Official scoring is unavailable (' + escapeHTML(SCORES.error) + '). Standings shown are from the last successful check.'
+    : 'Scored by the official Race Results engine using this series\' format (discards, scoring system, RO and tie-break rules).'}</div>`;
 }
 
 function renderExportPanel() {
@@ -2750,7 +2764,7 @@ async function generateAIReport(){
   console.log("Generating AI Report for payload:", buildExportObject());
   
   try{
-    const standings = computeStandings(state.entries, state.races).map(s => ({
+    const standings = (await officialStandings()).map(s => ({
       pos: s.pos, boatId: s.boatId, member: s.member, net: s.net, total: s.total,
       discards: [...s.discardSet].map(rs => rs.points)
     }));
