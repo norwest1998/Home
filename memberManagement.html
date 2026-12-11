@@ -66,7 +66,7 @@ select.mm-select.mm-select-inline { min-width: 160px; }
 .bulk-comm-card { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
 .bulk-comm-card .bc-title { font-weight: 600; font-size: 14.5px; color: var(--foam); }
 .bulk-comm-card .bc-desc { font-size: 12.5px; color: var(--foam-dim); line-height: 1.4; }
-.bulk-comm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.bulk-comm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px,100%), 1fr)); gap: 16px; }
 
 .fn-message { font-size: 12px; margin-top: 8px; display: none; }
 .fn-message.visible { display: block; }

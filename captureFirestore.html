@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>SMMC Race Results</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1046,7 +1046,7 @@ textarea.report-box::placeholder{ color: var(--foam-dim); }
 .modal-cancel{ text-align:center; padding:14px; font-weight:600; color: var(--foam-dim); cursor:pointer; }
 
 .toast{
-  position:fixed; bottom:18px; left:50%; transform: translateX(-50%);
+  position:fixed; bottom:calc(18px + env(safe-area-inset-bottom)); left:50%; transform: translateX(-50%);
   background: var(--ocean-deep); color: var(--foam); border:1px solid var(--glass-border);
   padding:11px 18px; border-radius:999px; font-size:13px; font-weight:600;
   box-shadow: 0 12px 30px rgba(2,10,18,0.5); z-index:70; opacity:0; pointer-events:none; transition: opacity .2s ease, bottom .2s ease;
