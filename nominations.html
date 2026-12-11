@@ -24,6 +24,7 @@
   tr.mine td { background:var(--glass-fill-hi); }
   th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]:hover { color:var(--glow); }
   th[data-sort].asc::after { content:" ▲"; font-size:10px; } th[data-sort].desc::after { content:" ▼"; font-size:10px; }
+  td.st-ico { font-size:16px; cursor:help; }
   tr.win td { background:rgba(80,200,120,.18); font-weight:600; }
   .btn-sm { padding:6px 12px; font-size:12px; margin-right:6px; }
   .muted { color:var(--foam-dim); }
@@ -54,6 +55,7 @@
       <tbody id="rows"><tr><td colspan="10" class="muted" style="text-align:center;padding:28px"><span class="spinner spinner-lg"></span><div style="margin-top:10px">Loading dashboard…</div></td></tr></tbody>
     </table>
   </div>
+  <div id="legend" class="muted" style="font-size:12.5px;margin-top:12px;line-height:1.9"></div>
 </main>
 
 <div id="ov" class="drawer-overlay">
@@ -63,6 +65,7 @@
   </div>
 </div>
 
+<script src="statusIcons.js"></script>
 <script>
 const API = "https://script.google.com/macros/s/AKfycbwRHXQLc8xvCAkML6tF5utVQDlz_VineYKjsJPT-ZiKbEIPdLTPqhCg6A5191hgtUI0hA/exec";
 const Q = new URLSearchParams(location.search), T = localStorage.getItem("SMMC_TOKEN");
@@ -140,10 +143,10 @@ function openVote(r) {
 
 /* ---------- sorting ---------- */
 let SORT = { key: null, dir: 1 };
-const sortVal = v => { const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
+const sortVal = (v, k) => { if (k === "status") return statusInfo(v).rank; if (/^[✅❌]/u.test(String(v))) return String(v).startsWith("✅") ? 1 : 0; const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
 function sorted(rows) {
   if (!SORT.key) return rows;
-  return rows.slice().sort((a, b) => { const x = sortVal(a[SORT.key]), y = sortVal(b[SORT.key]);
+  return rows.slice().sort((a, b) => { const x = sortVal(a[SORT.key], SORT.key), y = sortVal(b[SORT.key], SORT.key);
     return (typeof x === typeof y ? (x > y) - (x < y) : typeof x === "number" ? -1 : 1) * SORT.dir; });
 }
 document.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
@@ -169,9 +172,9 @@ function render() {
   if (!C.board.length) { const tr = el("tr"), td = el("td", "muted", "No nominations yet."); td.colSpan = 10; tr.append(td); body.append(tr); return; }
   sorted(C.board).forEach(r => {
     const tr = el("tr", (r.canAccept || r.canSecond || r.canVote ? "mine " : "") + (/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "win" : ""));
-    [r.id, r.position, r.nominee, r.nominator, r.seconder || "", r.seconded, r.accepted, r.votes === "" || r.votes == null ? "—" : r.votes]
+    [r.id, r.position, r.nominee, r.nominator, r.seconder || "", ynIcon(r.seconded), ynIcon(r.accepted), r.votes === "" || r.votes == null ? "—" : r.votes]
       .forEach(v => tr.append(el("td", "", v)));
-    const st = el("td"); st.append(badge(r.status)); tr.append(st);
+    const si = statusInfo(r.status), st = el("td", "st-ico", si.icon); st.title = si.label; tr.append(st);
     const act = el("td");
     if (r.canAccept) { const b = el("button", "btn btn-primary btn-sm", "Accept"); b.onclick = () => openRespond(r, "accept"); act.append(b); }
     if (r.canSecond) { const b = el("button", "btn btn-primary btn-sm", "Second"); b.onclick = () => openRespond(r, "second"); act.append(b); }
@@ -189,6 +192,7 @@ async function load() {
   }
 }
 $("#nominate").onclick = openNominate;
+$("#legend").innerHTML = statusLegendHtml();
 (async () => {
   try { await load(); } catch (e) { $("#sub").textContent = ""; $("#rows").replaceChildren(); show(e.message, true); }
 })();
