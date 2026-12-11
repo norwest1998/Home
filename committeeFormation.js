@@ -11,8 +11,8 @@
   const STEPS = ["DRAFT", "NOMINATIONS", "VOTING", "REVIEW", "FINAL"];
   let C = null, filter = "all", sort = { key: null, dir: 1 };
   const HEAD = `<div class="section-head" id="committee-formation"><h2>Committee Formation</h2><p>Nominations, seconding, voting and appointment for the current season.</p></div>`;
-  const sortVal = v => { const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
-  const sorted = rows => !sort.key ? rows : rows.slice().sort((a, b) => { const x = sortVal(a[sort.key]), y = sortVal(b[sort.key]);
+  const sortVal = (v, k) => { if (k === "status") return statusInfo(v).rank; if (/^[✅❌]/u.test(String(v))) return String(v).startsWith("✅") ? 1 : 0; const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
+  const sorted = rows => !sort.key ? rows : rows.slice().sort((a, b) => { const x = sortVal(a[sort.key], sort.key), y = sortVal(b[sort.key], sort.key);
     return (typeof x === typeof y ? (x > y) - (x < y) : typeof x === "number" ? -1 : 1) * sort.dir; });
 
   async function call(action, extra = {}) {
@@ -55,7 +55,7 @@
     const e = C.election, ph = e.phase, i = STEPS.indexOf(ph);
     const can = { start: ph === "DRAFT" || ph === "FINAL" || !e.season, remind: ph === "NOMINATIONS" || ph === "VOTING",
                   closeNom: ph === "NOMINATIONS", closeVote: ph === "VOTING", dates: ph !== "FINAL" && !!e.season };
-    const rows = sorted(C.board.map(r => ({ ...r, seconded: r.seconder ? "✅ Yes" : "❌ No" }))).filter(r => filter === "all" || (filter === "valid" ? /VALID|ELECTED|APPOINTED/.test(r.status) && !/INVALID|NOT/.test(r.status)
+    const rows = sorted(C.board.map(r => ({ ...r, seconded: r.seconder ? "✅" : "❌" }))).filter(r => filter === "all" || (filter === "valid" ? /VALID|ELECTED|APPOINTED/.test(r.status) && !/INVALID|NOT/.test(r.status)
       : filter === "pending" ? /Incomplete/.test(r.status) : /DECLINED|INVALID|LAPSED|NOT/.test(r.status)));
     root.innerHTML = `
 ${HEAD}
@@ -89,8 +89,9 @@ ${HEAD}
     <thead><tr><th>ID</th>${[["position","Position"],["nominee","Nominee"]].map(th).join("")}<th>Nominator</th>${[["seconder","Seconder"],["seconded","Seconded"],["accepted","Accepted"],["votes","Votes"],["status","Status"]].map(th).join("")}</tr></thead>
     <tbody>${rows.map(r => `<tr class="${/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "cf-win" : /TIE/.test(r.status) ? "cf-tie" : ""}">
       <td>${esc(r.id)}</td><td>${esc(r.position)}</td><td>${esc(r.nominee)}</td><td>${esc(r.nominator)}</td><td>${esc(r.seconder)}</td>
-      <td>${esc(r.seconded)}</td><td>${esc(r.accepted)}</td><td>${esc(r.votes)}</td><td>${esc(r.status)}</td></tr>`).join("")
+      <td>${esc(r.seconded)}</td><td>${esc(ynIcon(r.accepted))}</td><td>${esc(r.votes)}</td><td title="${esc(statusInfo(r.status).label)}" style="font-size:16px;cursor:help">${esc(statusInfo(r.status).icon)}</td></tr>`).join("")
       || `<tr><td colspan="9"><div class="empty-state">No nominations this season yet.</div></td></tr>`}</tbody></table></div>
+  <div class="cf-log" style="max-height:none">${statusLegendHtml()}</div>
   <div class="cf-log" id="cfLog">Loading activity…</div>
   <div class="fn-message" id="cfMsg"></div>
 </div>`;
