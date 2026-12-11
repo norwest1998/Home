@@ -20,10 +20,15 @@ function readAdminCache(...keys) {
 }
 
 const GATEWAY_URL = "https://script.google.com/macros/s/AKfycbzXQNKK6rbWr7MerjKjQMrF0-LUJzKij0sxTxRGehGAp3GoM7q6GXc0yMMmLVInHSR_/exec"; 
-const FILE_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbwHYDa3Jg-4pojZ6zCeU_fT6Xc17Rwz_B3aFl7UbafDnb61UzuzI-uY3kagrSOo77L3/exec";
-const TEMPLATE_GW_URL = "https://script.google.com/macros/s/AKfycbzXAuRrP7wCHWqaDJ5m-gh0V9MOxOKMFEuKUMGvf5NAh0tgLhtyHDeX8J9CQ-5PSOE2Ng/exec";
-const EMAIL_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbzrdcwjXHalBizwnRw62jKiY34saRkHewG5ueuO3wr3XsjcEtK2yCfX_LvzdOUrlV3g/exec";
-const RESULT_PROCESSOR_URL = "https://script.google.com/macros/s/AKfycbxNvDM21y1L77uhmd0W5JyygwHke8FrbxM_B3EhcvTGCXzx_BDxFwK1OeuI6Zn-unta/exec";
+// Back-end web apps are reached only through dataGateway (its Forward.js). These are target names, not URLs:
+// gw(payload, FILE_GATEWAY_URL) is sent to GATEWAY_URL as { action: "forward", target: "fileGateway", body: payload }.
+const FILE_GATEWAY_URL = "fileGateway";
+const TEMPLATE_GW_URL = "emailTemplates";
+const EMAIL_GATEWAY_URL = "emailGateway";
+const RESULT_PROCESSOR_URL = "resultsScheduler";
+
+/** True when `url` names a back-end target (forwarded by dataGateway) rather than a real URL. */
+const isTarget = url => !!url && url.indexOf("://") < 0;
 
 const DOMAIN = {
     members:   "members",
@@ -307,6 +312,7 @@ async function deleteRow(domain, sheetName, hexKey) {
 
 // RESTORED HTTP GET WRAPPER (Used strictly for external endpoints that don't support our POST structure)
 async function gwGet(payload, url) {
+    if (isTarget(url)) return gw({ action: "forward", target: url, method: "get", body: payload });
     const params = new URLSearchParams(payload);
     params.append("_ts", String(Date.now())); // Cache buster
     const token = localStorage.getItem(TOKEN_KEY);
@@ -347,6 +353,7 @@ async function apiGet(action, extra = {}) {
 }
 
 async function gw(payload, url = GATEWAY_URL) {
+    if (isTarget(url)) return gw({ action: "forward", target: url, method: "post", body: payload });
     const clientPayload = {
         userAgent: navigator.userAgent.slice(0, 200),
         ...payload,

@@ -432,7 +432,7 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
 <script>
 
 // config.js  (or inline in a shared include)
-const CLB_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwvTsLbXwjZzJJj4BqKdG_QIea-iDnLVfPf0zx7doRZ2RwcIwmEzdm_C_Xxt7g6lo-J/exec";
+const CLB_WEBAPP_URL = "clubManagement";   // forwarded by dataGateway
 let allMembers = [];
 let allBoats = [];
 
@@ -447,15 +447,8 @@ async function apiPost(action, payload) {
     if (action === "delete") {
         return deleteRow(payload.domain, payload.sheet, payload.hexKey);
     }
-    // All other actions (emails, queries, etc.) go to CLB_WEBAPP_URL
-    const res = await fetch(CLB_WEBAPP_URL, {
-        method: "POST",
-        body: JSON.stringify({ action, ...payload, token: localStorage.getItem(TOKEN_KEY) })
-    });
-    if (!res.ok) throw new Error(`Server error (${res.status})`);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    return data;
+    // All other actions (emails, queries, etc.) go to ClubManagement, forwarded by dataGateway
+    return gw({ action, ...payload }, CLB_WEBAPP_URL);
 }
     
 function escapeHtml(str) {

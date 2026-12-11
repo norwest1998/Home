@@ -741,7 +741,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
        ========================================================= */
 
     let GOOGLE_EXPORT_FOLDER_ID = "";
-    const NOTES_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzq-iw5CGc59VbnJEviaD0wmT5CAWuxP5wqbVg6Ea03sSBfYuEp1uOaZuGvXyNkzGBnlw/exec";
+    const NOTES_WEBAPP_URL = "notes";   // forwarded by dataGateway
     const currentUserName = localStorage.getItem("memberName") || localStorage.getItem("userName") || "Unknown";
 
     /* =========================================================
@@ -1128,8 +1128,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         st.textContent = "";
 
         try {
-            const data = await fetch(`${NOTES_WEBAPP_URL}?action=drivesearch&q=${encodeURIComponent(query)}&token=${encodeURIComponent(localStorage.getItem(TOKEN_KEY) || "")}`
-            ).then(r => r.json());
+            const data = await gwGet({ action: "drivesearch", q: query }, NOTES_WEBAPP_URL);
 
             if (data.error) throw new Error(data.error);
             const files = data.files || [];
@@ -1417,22 +1416,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 
     async function exportNoteToSheet(noteId){
 
-        const result = await fetch(NOTES_WEBAPP_URL,{
-            method: "POST",
-            body: JSON.stringify({
-                action: "exportNoteSheet",
-                token: localStorage.getItem(TOKEN_KEY),
-                noteId,
-                folderId: GOOGLE_EXPORT_FOLDER_ID
-            })
-            }
-        );
-
-        const data = await result.json();
-
-        if (data.error) {
-            throw new Error(data.error);
-        }
+        const data = await gw({ action: "exportNoteSheet", noteId, folderId: GOOGLE_EXPORT_FOLDER_ID }, NOTES_WEBAPP_URL);
 
         window.open(data.url, "_blank");
     }
@@ -1478,13 +1462,13 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         if (!Object.keys(byEmail).length) return;
         const noteLink = `${location.origin}${location.pathname}?note=${nid}`;
         try {
-            await fetch(NOTES_WEBAPP_URL, { method:"POST", body: JSON.stringify({
-                action: "sendActionEmails", token: localStorage.getItem(TOKEN_KEY), noteId: nid, topic, date, noteLink,
+            await gw({
+                action: "sendActionEmails", noteId: nid, topic, date, noteLink,
                 recipients: Object.entries(byEmail).map(([email, d]) => ({
                     email, name: d.name,
                     actions: d.actions.map(a => ({ action: a.Action, byDate: a["By Date"], byMember: a["By Member"] }))
                 }))
-            })});
+            }, NOTES_WEBAPP_URL);
             AuditLog.load();
         } catch(e) { console.warn("Email failed:", e.message); }
     }
