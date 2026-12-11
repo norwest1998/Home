@@ -24,6 +24,7 @@
   tr.mine td { background:var(--glass-fill-hi); }
   th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]:hover { color:var(--glow); }
   th[data-sort].asc::after { content:" ▲"; font-size:10px; } th[data-sort].desc::after { content:" ▼"; font-size:10px; }
+  .sailing-norwest { margin:0; font-family:'Saira Extra Condensed', sans-serif; font-weight:300; text-transform:uppercase; color:var(--glow); }
   td.strong { font-weight:700; font-size:15px; } td.ctr, th.ctr { text-align:center; }
   td.st-ico { font-size:16px; cursor:help; }
   tr.win td { background:rgba(80,200,120,.18); font-weight:600; }
@@ -43,6 +44,16 @@
 </style>
 </head>
 <body>
+<header class="nav-glass">
+  <a href="index.html" class="brand">
+    <img class="logo" src="https://lh3.googleusercontent.com/d/1jy49r9b2qUZbDY31PIhJPE2QmFngPRNg=w200?authuser=0" alt="Logo">
+    <div class="brand-text">
+      <strong>Sydney Maritime Modellers Club</strong>
+      <p class="sailing-norwest">SAILING@NORWEST</p>
+    </div>
+  </a>
+  <a href="index.html" id="backBtn" class="btn btn-ghost" style="flex-shrink:0;">← Return</a>
+</header>
 <main>
   <div class="eyebrow">SMMC Committee Election</div>
   <h1>Committee nominations &amp; voting</h1>
@@ -193,6 +204,10 @@ async function load() {
   }
 }
 $("#nominate").onclick = openNominate;
+// Return to where the member came from (same site), else the home page
+$("#backBtn").onclick = e => {
+  try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } } catch (_) {}
+};
 (async () => {
   try { await load(); } catch (e) { $("#sub").textContent = ""; $("#rows").replaceChildren(); show(e.message, true); }
 })();
