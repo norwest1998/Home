@@ -874,6 +874,16 @@
     gap: 0.5rem;
   }
 
+  #boatClassFilters .boat-emblem-pill {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    justify-content: center; background: #fff; border: 2px solid var(--glass-border);
+  }
+  #boatClassFilters .boat-emblem-pill .cal-filter-icon {
+    width: 30px; height: 30px; background: none; padding: 0; border-radius: 0; backdrop-filter: none;
+  }
+  #boatClassFilters .boat-emblem-pill:hover { background: #fff; border-color: var(--foam-dim); }
+  #boatClassFilters .boat-emblem-pill.active { background: #fff; border-color: var(--glow); box-shadow: 0 0 0 2px var(--glow); }
+
   .filter-row--classes,
   .filter-row--subfilters {
     display: flex;
@@ -3059,6 +3069,18 @@ function openMemberDrawer(m) {
         document.getElementById('appDrawer').classList.remove('open');
     });
 
+    // Class emblem: insignia from Classes sheet -> local images/classes/<Class>.png -> club logo
+    function classImgTag(c, cls) {
+      const s = EventFilters.classImage(c), local = 'images/classes/' + encodeURIComponent(String(c || '').trim()) + '.png';
+      return `<img class="${cls}" src="${esc(s === DEFAULT_INSIGNIA ? local : s)}" data-local="${esc(local)}" alt="${esc(c)}" title="${esc(c)}" onerror="classImgErr(this)">`;
+    }
+    function classImgErr(img) {
+      const step = +(img.dataset.step || 0); img.dataset.step = step + 1;
+      if (step === 0 && img.getAttribute('src') !== img.dataset.local) img.src = img.dataset.local;
+      else if (step < 2) img.src = DEFAULT_INSIGNIA;
+      else img.onerror = null;
+    }
+
     function renderBoatFilters() {
       const wrap = document.getElementById('boatClassFilters');
       if (!wrap) return;
@@ -3066,9 +3088,8 @@ function openMemberDrawer(m) {
       wrap.innerHTML = `
         <div class="filter-row--classes">
           ${classes.map(c => `
-            <button class="cal-filter-btn ${boatFilters.class===c?'active':''}" data-class="${esc(c)}">
-              <img class="cal-filter-icon" src="${esc(EventFilters.classImage(c))}" alt="${esc(c)}">
-              <span>${esc(c)}</span>
+            <button class="cal-filter-btn boat-emblem-pill ${boatFilters.class===c?'active':''}" data-class="${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}">
+              ${classImgTag(c, 'cal-filter-icon')}
             </button>`).join('')}
         </div>
         <div class="filter-row--subfilters">
@@ -3161,7 +3182,7 @@ function openMemberDrawer(m) {
 
             <div class="app-row-right">
               ${activePill}
-              <img class="boat-class-icon" src="${esc(EventFilters.classImage(boatClass))}" alt="${esc(boatClass)}">
+              ${classImgTag(boatClass, 'boat-class-icon')}
               <i data-lucide="chevron-right" class="boat-chevron"></i>
             </div>
           </div>
