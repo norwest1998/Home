@@ -24,6 +24,7 @@
   tr.mine td { background:var(--glass-fill-hi); }
   th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]:hover { color:var(--glow); }
   th[data-sort].asc::after { content:" ▲"; font-size:10px; } th[data-sort].desc::after { content:" ▼"; font-size:10px; }
+  td.strong { font-weight:700; font-size:15px; } td.ctr, th.ctr { text-align:center; }
   td.st-ico { font-size:16px; cursor:help; }
   tr.win td { background:rgba(80,200,120,.18); font-weight:600; }
   .btn-sm { padding:6px 12px; font-size:12px; margin-right:6px; }
@@ -50,12 +51,11 @@
   <div id="msg"></div>
   <div class="log-table-wrap">
     <table class="log-table">
-      <thead><tr><th>ID</th><th data-sort="position">Position</th><th data-sort="nominee">Nominee</th><th>Nominator</th><th data-sort="seconder">Seconder</th><th data-sort="seconded">Seconded?</th>
-        <th data-sort="accepted">Accepted?</th><th data-sort="votes">Votes For</th><th data-sort="status">Status</th><th>Actions?</th></tr></thead>
+      <thead><tr><th>ID</th><th data-sort="position">Position</th><th data-sort="nominee">Nominee</th><th>Nominator</th><th data-sort="seconder">Seconder</th><th data-sort="seconded" class="ctr">Seconded?</th>
+        <th data-sort="accepted" class="ctr">Accepted?</th><th data-sort="votes">Votes For</th><th data-sort="status">Status</th><th>Actions?</th></tr></thead>
       <tbody id="rows"><tr><td colspan="10" class="muted" style="text-align:center;padding:28px"><span class="spinner spinner-lg"></span><div style="margin-top:10px">Loading dashboard…</div></td></tr></tbody>
     </table>
   </div>
-  <div id="legend" class="muted" style="font-size:12.5px;margin-top:12px;line-height:1.9"></div>
 </main>
 
 <div id="ov" class="drawer-overlay">
@@ -172,8 +172,9 @@ function render() {
   if (!C.board.length) { const tr = el("tr"), td = el("td", "muted", "No nominations yet."); td.colSpan = 10; tr.append(td); body.append(tr); return; }
   sorted(C.board).forEach(r => {
     const tr = el("tr", (r.canAccept || r.canSecond || r.canVote ? "mine " : "") + (/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "win" : ""));
+    const cls = ["", "strong", "strong", "", "", "ctr", "ctr", ""];
     [r.id, r.position, r.nominee, r.nominator, r.seconder || "", ynIcon(r.seconded), ynIcon(r.accepted), r.votes === "" || r.votes == null ? "—" : r.votes]
-      .forEach(v => tr.append(el("td", "", v)));
+      .forEach((v, i) => tr.append(el("td", cls[i], v)));
     const si = statusInfo(r.status), st = el("td", "st-ico", si.icon); st.title = si.label; tr.append(st);
     const act = el("td");
     if (r.canAccept) { const b = el("button", "btn btn-primary btn-sm", "Accept"); b.onclick = () => openRespond(r, "accept"); act.append(b); }
@@ -192,7 +193,6 @@ async function load() {
   }
 }
 $("#nominate").onclick = openNominate;
-$("#legend").innerHTML = statusLegendHtml();
 (async () => {
   try { await load(); } catch (e) { $("#sub").textContent = ""; $("#rows").replaceChildren(); show(e.message, true); }
 })();

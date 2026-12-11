@@ -42,6 +42,8 @@
 #committeeFormation th[data-sort]{cursor:pointer;user-select:none}
 #committeeFormation th[data-sort]:hover{color:var(--glow)}
 #committeeFormation th.asc::after{content:" ▲";font-size:10px}#committeeFormation th.desc::after{content:" ▼";font-size:10px}
+#committeeFormation td.cf-strong{font-weight:700;font-size:15px}
+#committeeFormation .cf-ctr,#committeeFormation th[data-sort="seconded"],#committeeFormation th[data-sort="accepted"]{text-align:center}
 #committeeFormation .cf-loading{text-align:center;padding:28px;color:var(--foam-dim)}
 #committeeFormation .cf-log{font-size:12px;color:var(--foam-dim);max-height:180px;overflow:auto;margin-top:10px}
 </style>`);
@@ -88,10 +90,9 @@ ${HEAD}
   <div style="overflow-x:auto"><table class="boat-table">
     <thead><tr><th>ID</th>${[["position","Position"],["nominee","Nominee"]].map(th).join("")}<th>Nominator</th>${[["seconder","Seconder"],["seconded","Seconded"],["accepted","Accepted"],["votes","Votes"],["status","Status"]].map(th).join("")}</tr></thead>
     <tbody>${rows.map(r => `<tr class="${/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "cf-win" : /TIE/.test(r.status) ? "cf-tie" : ""}">
-      <td>${esc(r.id)}</td><td>${esc(r.position)}</td><td>${esc(r.nominee)}</td><td>${esc(r.nominator)}</td><td>${esc(r.seconder)}</td>
-      <td>${esc(r.seconded)}</td><td>${esc(ynIcon(r.accepted))}</td><td>${esc(r.votes)}</td><td title="${esc(statusInfo(r.status).label)}" style="font-size:16px;cursor:help">${esc(statusInfo(r.status).icon)}</td></tr>`).join("")
+      <td>${esc(r.id)}</td><td class="cf-strong">${esc(r.position)}</td><td class="cf-strong">${esc(r.nominee)}</td><td>${esc(r.nominator)}</td><td>${esc(r.seconder)}</td>
+      <td class="cf-ctr">${esc(r.seconded)}</td><td class="cf-ctr">${esc(ynIcon(r.accepted))}</td><td>${esc(r.votes)}</td><td title="${esc(statusInfo(r.status).label)}" style="font-size:16px;cursor:help">${esc(statusInfo(r.status).icon)}</td></tr>`).join("")
       || `<tr><td colspan="9"><div class="empty-state">No nominations this season yet.</div></td></tr>`}</tbody></table></div>
-  <div class="cf-log" style="max-height:none">${statusLegendHtml()}</div>
   <div class="cf-log" id="cfLog">Loading activity…</div>
   <div class="fn-message" id="cfMsg"></div>
 </div>`;
