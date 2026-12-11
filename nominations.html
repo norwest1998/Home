@@ -22,6 +22,8 @@
   .log-table-wrap { max-height:none; }
   table.log-table { font-size:13.5px; } .log-table td, .log-table th { white-space:nowrap; }
   tr.mine td { background:var(--glass-fill-hi); }
+  th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]:hover { color:var(--glow); }
+  th[data-sort].asc::after { content:" ▲"; font-size:10px; } th[data-sort].desc::after { content:" ▼"; font-size:10px; }
   tr.win td { background:rgba(80,200,120,.18); font-weight:600; }
   .btn-sm { padding:6px 12px; font-size:12px; margin-right:6px; }
   .muted { color:var(--foam-dim); }
@@ -47,9 +49,9 @@
   <div id="msg"></div>
   <div class="log-table-wrap">
     <table class="log-table">
-      <thead><tr><th>ID</th><th>Position</th><th>Nominee</th><th>Nominator</th><th>Seconder</th><th>Seconded?</th>
-        <th>Accepted?</th><th>Votes For</th><th>Status</th><th>Actions?</th></tr></thead>
-      <tbody id="rows"></tbody>
+      <thead><tr><th>ID</th><th data-sort="position">Position</th><th data-sort="nominee">Nominee</th><th>Nominator</th><th data-sort="seconder">Seconder</th><th data-sort="seconded">Seconded?</th>
+        <th data-sort="accepted">Accepted?</th><th data-sort="votes">Votes For</th><th data-sort="status">Status</th><th>Actions?</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="muted" style="text-align:center;padding:28px"><span class="spinner spinner-lg"></span><div style="margin-top:10px">Loading dashboard…</div></td></tr></tbody>
     </table>
   </div>
 </main>
@@ -136,6 +138,21 @@ function openVote(r) {
      { label: "Cast vote", cls: "btn-primary", run: b => submit(b, { action: "vote", token: T, id: r.id, agree: ag.ok() }, "Vote recorded for " + r.nominee + ".") }]);
 }
 
+/* ---------- sorting ---------- */
+let SORT = { key: null, dir: 1 };
+const sortVal = v => { const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
+function sorted(rows) {
+  if (!SORT.key) return rows;
+  return rows.slice().sort((a, b) => { const x = sortVal(a[SORT.key]), y = sortVal(b[SORT.key]);
+    return (typeof x === typeof y ? (x > y) - (x < y) : typeof x === "number" ? -1 : 1) * SORT.dir; });
+}
+document.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+  SORT = { key: th.dataset.sort, dir: SORT.key === th.dataset.sort ? -SORT.dir : 1 };
+  document.querySelectorAll("th[data-sort]").forEach(h => h.classList.remove("asc", "desc"));
+  th.classList.add(SORT.dir > 0 ? "asc" : "desc");
+  if (C) render();
+});
+
 /* ---------- board ---------- */
 function badge(status) {
   const s = String(status || ""), b = el("span", "badge " + (/VALID|APPOINTED|ELECTED/.test(s) && !/NOT|INVALID/.test(s) ? "badge-full"
@@ -150,7 +167,7 @@ function render() {
   $("#todo").textContent = todo ? todo + (todo === 1 ? " nomination needs" : " nominations need") + " your action" : "";
   const body = $("#rows"); body.replaceChildren();
   if (!C.board.length) { const tr = el("tr"), td = el("td", "muted", "No nominations yet."); td.colSpan = 10; tr.append(td); body.append(tr); return; }
-  C.board.forEach(r => {
+  sorted(C.board).forEach(r => {
     const tr = el("tr", (r.canAccept || r.canSecond || r.canVote ? "mine " : "") + (/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "win" : ""));
     [r.id, r.position, r.nominee, r.nominator, r.seconder || "", r.seconded, r.accepted, r.votes === "" || r.votes == null ? "—" : r.votes]
       .forEach(v => tr.append(el("td", "", v)));
@@ -173,7 +190,7 @@ async function load() {
 }
 $("#nominate").onclick = openNominate;
 (async () => {
-  try { await load(); } catch (e) { $("#sub").textContent = ""; show(e.message, true); }
+  try { await load(); } catch (e) { $("#sub").textContent = ""; $("#rows").replaceChildren(); show(e.message, true); }
 })();
 </script>
 </body>

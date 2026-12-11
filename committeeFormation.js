@@ -9,7 +9,11 @@
   const dt = iso => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
   const local = iso => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
   const STEPS = ["DRAFT", "NOMINATIONS", "VOTING", "REVIEW", "FINAL"];
-  let C = null, filter = "all";
+  let C = null, filter = "all", sort = { key: null, dir: 1 };
+  const HEAD = `<div class="section-head" id="committee-formation"><h2>Committee Formation</h2><p>Nominations, seconding, voting and appointment for the current season.</p></div>`;
+  const sortVal = v => { const n = parseFloat(v); return v !== "" && v != null && !isNaN(n) && isFinite(v) ? n : String(v ?? "").replace(/^[^\w]+/u, "").toLowerCase(); };
+  const sorted = rows => !sort.key ? rows : rows.slice().sort((a, b) => { const x = sortVal(a[sort.key]), y = sortVal(b[sort.key]);
+    return (typeof x === typeof y ? (x > y) - (x < y) : typeof x === "number" ? -1 : 1) * sort.dir; });
 
   async function call(action, extra = {}) {
     const r = await fetch(ELECTION_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -35,17 +39,26 @@
 #committeeFormation .cf-chips button.on{color:var(--foam);border-color:var(--foam)}
 #committeeFormation tr.cf-win td{background:rgba(80,200,120,.18);font-weight:600}
 #committeeFormation tr.cf-tie td{background:rgba(255,200,80,.15)}
+#committeeFormation th[data-sort]{cursor:pointer;user-select:none}
+#committeeFormation th[data-sort]:hover{color:var(--glow)}
+#committeeFormation th.asc::after{content:" ▲";font-size:10px}#committeeFormation th.desc::after{content:" ▼";font-size:10px}
+#committeeFormation .cf-loading{text-align:center;padding:28px;color:var(--foam-dim)}
 #committeeFormation .cf-log{font-size:12px;color:var(--foam-dim);max-height:180px;overflow:auto;margin-top:10px}
 </style>`);
 
+  const th = ([k, label]) => `<th data-sort="${k}" class="${sort.key === k ? (sort.dir > 0 ? "asc" : "desc") : ""}">${label}</th>`;
+  function loading(text) {
+    root.hidden = false;
+    root.innerHTML = `${HEAD}<div class="panel"><div class="cf-loading"><span class="spinner spinner-lg"></span><div style="margin-top:10px">${esc(text)}</div></div></div>`;
+  }
   function render() {
     const e = C.election, ph = e.phase, i = STEPS.indexOf(ph);
     const can = { start: ph === "DRAFT" || ph === "FINAL" || !e.season, remind: ph === "NOMINATIONS" || ph === "VOTING",
                   closeNom: ph === "NOMINATIONS", closeVote: ph === "VOTING", dates: ph !== "FINAL" && !!e.season };
-    const rows = C.board.filter(r => filter === "all" || (filter === "valid" ? /VALID|ELECTED|APPOINTED/.test(r.status) && !/INVALID|NOT/.test(r.status)
+    const rows = sorted(C.board.map(r => ({ ...r, seconded: r.seconder ? "✅ Yes" : "❌ No" }))).filter(r => filter === "all" || (filter === "valid" ? /VALID|ELECTED|APPOINTED/.test(r.status) && !/INVALID|NOT/.test(r.status)
       : filter === "pending" ? /Incomplete/.test(r.status) : /DECLINED|INVALID|LAPSED|NOT/.test(r.status)));
     root.innerHTML = `
-<div class="section-head" id="committee-formation"><h2>Committee Formation</h2><p>Nominations, seconding, voting and appointment for the current season.</p></div>
+${HEAD}
 <div class="panel">
   <div class="panel-header"><div class="panel-title-left"><span class="dot"></span><h3>Season ${esc(e.season || "—")}</h3></div>
     <a class="btn btn-ghost" href="nominations.html" target="_blank">Open member dashboard</a></div>
@@ -73,14 +86,15 @@
     <span>Nominations close <b style="font-size:13px">${dt(e.nomCloseAt)}</b></span><span>Voting closes <b style="font-size:13px">${dt(e.voteCloseAt)}</b></span></div>
   <div class="cf-chips">${["all", "valid", "pending", "out"].map(f => `<button data-f="${f}" class="${f === filter ? "on" : ""}">${{ all: "All", valid: "Valid / elected", pending: "In progress", out: "Declined / lapsed" }[f]}</button>`).join("")}</div>
   <div style="overflow-x:auto"><table class="boat-table">
-    <thead><tr><th>ID</th><th>Position</th><th>Nominee</th><th>Nominator</th><th>Seconder</th><th>Accepted</th><th>Votes</th><th>Status</th></tr></thead>
+    <thead><tr><th>ID</th>${[["position","Position"],["nominee","Nominee"]].map(th).join("")}<th>Nominator</th>${[["seconder","Seconder"],["seconded","Seconded"],["accepted","Accepted"],["votes","Votes"],["status","Status"]].map(th).join("")}</tr></thead>
     <tbody>${rows.map(r => `<tr class="${/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "cf-win" : /TIE/.test(r.status) ? "cf-tie" : ""}">
       <td>${esc(r.id)}</td><td>${esc(r.position)}</td><td>${esc(r.nominee)}</td><td>${esc(r.nominator)}</td><td>${esc(r.seconder)}</td>
-      <td>${esc(r.accepted)}</td><td>${esc(r.votes)}</td><td>${esc(r.status)}</td></tr>`).join("")
-      || `<tr><td colspan="8"><div class="empty-state">No nominations this season yet.</div></td></tr>`}</tbody></table></div>
+      <td>${esc(r.seconded)}</td><td>${esc(r.accepted)}</td><td>${esc(r.votes)}</td><td>${esc(r.status)}</td></tr>`).join("")
+      || `<tr><td colspan="9"><div class="empty-state">No nominations this season yet.</div></td></tr>`}</tbody></table></div>
   <div class="cf-log" id="cfLog">Loading activity…</div>
   <div class="fn-message" id="cfMsg"></div>
 </div>`;
+    root.querySelectorAll("th[data-sort]").forEach(h => h.onclick = () => { sort = { key: h.dataset.sort, dir: sort.key === h.dataset.sort ? -sort.dir : 1 }; render(); });
     root.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
     root.querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b.dataset.a, b));
     loadActivity();
@@ -107,8 +121,10 @@
     const A = ACTS[a];
     if (A.ask && !confirm(A.ask())) return;
     btn.disabled = true;
+    const label = btn.textContent;
+    btn.innerHTML = `<span class="spinner"></span> ` + esc(label);
     try { const d = await A.run(); await load(); showMsg("cfMsg", A.ok(d), false); }
-    catch (err) { showMsg("cfMsg", err.message, true); btn.disabled = false; }
+    catch (err) { showMsg("cfMsg", err.message, true); btn.textContent = label; btn.disabled = false; }
   }
 
   async function loadActivity() {
@@ -124,6 +140,8 @@
     C = await call("adminCtx");
     root.hidden = false; render();
   }
+  const role0 = (JSON.parse(localStorage.getItem("SMMC_USER") || "{}").role || "").toLowerCase();
+  if (role0 === "admin") loading("Loading election…");   // only admins can ever see this panel
   load().catch(err => {                                 // admins see why it failed; everyone else sees nothing
     const role = (JSON.parse(localStorage.getItem("SMMC_USER") || "{}").role || "").toLowerCase();
     if (role !== "admin") { root.hidden = true; return; }
