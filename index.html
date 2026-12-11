@@ -982,6 +982,14 @@
       padding:3px;
   }
 
+  /* filters, count and boat rows scroll together; search stays on top */
+  .boat-scroll {
+    max-height: 560px; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .boat-scroll::-webkit-scrollbar { display: none; }
+  .boat-scroll #boatList { max-height: none; overflow: visible; }
+
   #boatList {
     display: flex;
     flex-direction: column;
@@ -1709,6 +1717,7 @@
                 <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input class="search-input" type="text" id="boatSearch" placeholder="Search by member, sail no, model…" autocomplete="off">
               </div>
+              <div class="boat-scroll">
               <div class="calendar-filters" id="boatClassFilters"></div>
               <!-- <div class="app-filters">
                 <button class="member-filter-btn" data-boat-filter="active">Active</button>
@@ -1717,6 +1726,7 @@
               <div class="count-chip" id="boatCount"></div>
               <div class="app-list" id="boatList">
                 <div class="empty-state"><div class="spinner"></div><div>Loading boats…</div></div>
+              </div>
               </div>
             </div>
           </div>
