@@ -1359,6 +1359,15 @@
 
     <ul class="nav-links">
       <li class="nav-item">
+        <span class="nav-link">Calendar ▾</span>
+        <ul class="dropdown-menu glass">
+          <li><a href="#annual-calendar">Annual Calendar</a></li>
+          <li><a href="#next-event">Next Event</a></li>
+          <li><a href="#reschedule-event">Reschedule Event</a></li>
+        </ul>
+      </li>
+
+      <li class="nav-item">
         <span class="nav-link">Members ▾</span>
         <ul class="dropdown-menu glass">
           <li><a href="#members-list" onclick="return selectMemberTab('members', true)">Members List</a></li>
@@ -1367,15 +1376,7 @@
           <li><a href="#boat-register">Boat Register</a></li>
           <li><a href="#avg-score-requests">Average Score Requests</a></li>
           <li><a href="#have-your-say">Have Your Say</a></li>
-        </ul>
-      </li>
-
-      <li class="nav-item">
-        <span class="nav-link">Calendar ▾</span>
-        <ul class="dropdown-menu glass">
-          <li><a href="#annual-calendar">Annual Calendar</a></li>
-          <li><a href="#next-event">Next Event</a></li>
-          <li><a href="#reschedule-event">Reschedule Event</a></li>
+          <li id="navElection" hidden><a href="nominations.html">Committee Election</a></li>
         </ul>
       </li>
 
@@ -4612,5 +4613,18 @@ function openMemberDrawer(m) {
   <script>
     document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });
   </script>
+<script>
+  // Members menu: show the Committee Election link only while nominations/voting/review are running
+  (async () => {
+    try {
+      const r = await fetch("https://script.google.com/macros/s/AKfycbwRHXQLc8xvCAkML6tF5utVQDlz_VineYKjsJPT-ZiKbEIPdLTPqhCg6A5191hgtUI0hA/exec",
+        { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "status" }) });
+      const d = await r.json(), li = document.getElementById("navElection");
+      if (!li || !["NOMINATIONS", "VOTING", "REVIEW"].includes(d.phase)) return;
+      li.querySelector("a").textContent = (d.phase === "NOMINATIONS" ? "Committee Nominations " : d.phase === "VOTING" ? "Committee Voting " : "Committee Election ") + d.season;
+      li.hidden = false;
+    } catch (_) {}
+  })();
+</script>
 </body>
 </html>
