@@ -124,5 +124,12 @@
     C = await call("adminCtx");
     root.hidden = false; render();
   }
-  load().catch(() => { root.hidden = true; });          // not an admin, or the election app isn't deployed
+  load().catch(err => {                                 // admins see why it failed; everyone else sees nothing
+    const role = (JSON.parse(localStorage.getItem("SMMC_USER") || "{}").role || "").toLowerCase();
+    if (role !== "admin") { root.hidden = true; return; }
+    root.hidden = false;
+    root.innerHTML = `<div class="section-head" id="committee-formation"><h2>Committee Formation</h2><p>Nominations, seconding, voting and appointment.</p></div>
+<div class="panel"><div class="fn-message visible error">Can't load the election: ${esc(err.message)}.
+${/Unknown action/i.test(err.message) ? "The Committee nominations web app is still running the old version. Push and redeploy it (New version) on the same deployment." : ""}</div></div>`;
+  });
 })();
