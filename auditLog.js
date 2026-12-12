@@ -6,6 +6,7 @@
 const AuditLog = {
     entries: [],
     domainFilter: 'all',
+    limit: 500,                       // newest N entries; older ones are in the AuditArchive tab
 
     init() {
         const meta        = document.querySelector('meta[name="smmc-domain"]');
@@ -83,7 +84,7 @@ const AuditLog = {
 
     async load() {
         try {
-            const rows = await fetchSheet(DOMAIN.audit, "AuditLog");
+            const rows = await fetchAuditTail(this.limit);
             if (!Array.isArray(rows)) throw new Error("Audit log data invalid.");
             this.entries = rows.map(r => ({
                 hexCode:    r["HexCode"]   || "",
