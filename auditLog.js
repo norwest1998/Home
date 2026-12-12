@@ -6,7 +6,8 @@
 const AuditLog = {
     entries: [],
     domainFilter: 'all',
-    limit: 500,                       // newest N entries; older ones are in the AuditArchive tab
+    limit: 300,                       // page size; "Load older" fetches the next page (90 days live, then archive)
+    next: null,
 
     init() {
         const meta        = document.querySelector('meta[name="smmc-domain"]');
@@ -18,6 +19,8 @@ const AuditLog = {
         document.getElementById('auditFilterMembers').textContent = label;
         document.getElementById('auditSearch').addEventListener('input', () => this.render());
         document.getElementById('refreshLogBtn').addEventListener('click', () => this.load());
+        document.getElementById('auditOlderBtn').addEventListener('click', () => this.load(true));
+        ['auditFrom', 'auditTo'].forEach(id => document.getElementById(id).addEventListener('change', () => this.load()));
         document.getElementById('auditFilterMembers').addEventListener('click', () => this.setFilter(this.primaryDomain));
         const ddWrap = this._buildDomainDropdown();
         document.getElementById('auditFilterAll').replaceWith(ddWrap);
@@ -29,7 +32,7 @@ const AuditLog = {
         document.getElementById('auditFilterMembers').classList.toggle('active', filter === this.primaryDomain);
         const dd = document.getElementById('auditFilterAllBtn');
         if (dd) dd.classList.toggle('active', filter !== this.primaryDomain);
-        this.render();
+        this.load();                  // filtered on the gateway, so quiet domains still fill a page
     },
 
     _buildDomainDropdown() {
@@ -82,27 +85,68 @@ const AuditLog = {
         if (menu) menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
     },
 
-    async load() {
+    async load(older = false) {
+        const btn = document.getElementById('auditOlderBtn');
         try {
-            const rows = await fetchAuditTail(this.limit);
-            if (!Array.isArray(rows)) throw new Error("Audit log data invalid.");
-            this.entries = rows.map(r => ({
-                hexCode:    r["HexCode"]   || "",
-                timestamp:  r["Timestamp"] || "",
-                memberName: r["User"]      || "",
-                action:     r["Action"]    || "",
-                domain:     r["Domain"]    || "",
-                sheet:      r["Sheet"]     || "",
-                field:      r["Detail"]    || "",
-                before:     r["Old Value"] || "",
-                after:      r["New Value"] || "",
-                success:    r["Success"]   || ""
-            })).reverse();
+            const page = await fetchAuditPage({
+                limit:        this.limit,
+                filterDomain: this.domainFilter === 'all' ? '' : this.domainFilter,
+                from:         document.getElementById('auditFrom').value,
+                to:           document.getElementById('auditTo').value,
+                offset:       older ? this.next : 0
+            });
+            const rows = page.values.map(r => {
+                const user = String(r["User"] || "");
+                const sid  = r["SessionID"] || (user.match(/\[([^\]]+)\]\s*$/) || [])[1] || "";
+                return {
+                    hexCode:    r["HexCode"]   || "",
+                    timestamp:  r["Timestamp"] || "",
+                    memberName: user.replace(/\s*\[[^\]]+\]\s*$/, ""),
+                    email:      r["Email"]     || "",
+                    sessionId:  sid,
+                    action:     r["Action"]    || "",
+                    domain:     r["Domain"]    || "",
+                    sheet:      r["Sheet"]     || "",
+                    field:      r["Detail"]    || "",
+                    before:     r["Old Value"] || "",
+                    after:      r["New Value"] || "",
+                    success:    r["Success"]   || ""
+                };
+            }).reverse();
+            this.entries = older ? this.entries.concat(rows) : rows;
+            this.next = page.next;
+            btn.style.display = this.next != null ? '' : 'none';
             this.render();
         } catch (err) {
+            if (older) { btn.textContent = 'Load older (failed, retry)'; return; }
             document.getElementById('auditBody').innerHTML = '';
             document.getElementById('auditEmpty').style.display = 'block';
             document.getElementById('auditEmpty').textContent = 'Error loading audit log: ' + err.message;
+        }
+        btn.textContent = 'Load older';
+    },
+
+    // Page views for one session (admins only; others get the gateway's refusal as a message).
+    async showSession(sid) {
+        let ov = document.getElementById('auditSessionModal');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'auditSessionModal';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;';
+            ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+            document.body.appendChild(ov);
+        }
+        const box = c => `<div class="panel" style="max-width:520px;width:92%;max-height:70vh;overflow:auto;padding:16px;">
+            <h3 style="margin:0 0 10px;">Session ${escapeHtml(sid)}</h3>${c}</div>`;
+        ov.innerHTML = box('<span class="spinner"></span> Loading page views…');
+        try {
+            const res = await apiGet("getSessionPageViews", { sessionId: sid });
+            const v = res.values || [];
+            ov.innerHTML = box(v.length ? `<table class="log-table"><thead><tr><th>Time</th><th>Page</th><th>User</th></tr></thead><tbody>${
+                v.map(x => `<tr><td style="white-space:nowrap;">${fmtTime(x.Timestamp)}</td><td>${escapeHtml(x.Page)}</td><td>${escapeHtml(x.Email)}</td></tr>`).join('')
+            }</tbody></table>` : '<p>No page views recorded for this session.</p>');
+        } catch (err) {
+            ov.innerHTML = box(`<p>${escapeHtml(err.message)}</p>`);
         }
     },
 
@@ -127,7 +171,8 @@ const AuditLog = {
             return `
             <tr class="${isError ? 'audit-error' : ''}">
                 <td style="white-space:nowrap;">${fmtTime(e.timestamp)}</td>
-                <td>${escapeHtml(e.memberName)}</td>
+                <td>${escapeHtml(e.memberName)}${e.sessionId ? `<br><a href="#" style="font-size:10px;color:var(--foam-dim);"
+                    onclick="event.preventDefault();AuditLog.showSession('${escapeHtml(e.sessionId)}')">session ${escapeHtml(e.sessionId)}</a>` : ''}</td>
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.domain)}</td>
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.sheet)}</td>
                 <td>${escapeHtml(e.action)}</td>
