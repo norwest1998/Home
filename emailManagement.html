@@ -238,9 +238,12 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
       <span class="dot"></span>
       <h3>Communication Batches</h3>
     </div>
-    <button class="btn btn-ghost" id="refreshDashBtn" style="padding:5px 12px;font-size:11px;">
-      Refresh
-    </button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-ghost" onclick="openEmailModal('dashboardModal.html')" style="padding:5px 12px;font-size:11px;">Analytics</button>
+      <button class="btn btn-ghost" id="refreshDashBtn" style="padding:5px 12px;font-size:11px;">
+        Refresh
+      </button>
+    </div>
   </div>
   <div class="tab-content active">
     <div class="dash-table-wrap">
@@ -328,7 +331,10 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
 <div class="panel">
   <div class="panel-header">
     <div class="panel-title-left"><span class="dot"></span><h3>New Email</h3></div>
-    <button class="btn btn-ghost" id="resetComposeBtn" style="padding:5px 12px;font-size:11px;">Reset</button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-ghost" onclick="openEmailModal('composeModal.html')" style="padding:5px 12px;font-size:11px;">Campaign composer</button>
+      <button class="btn btn-ghost" id="resetComposeBtn" style="padding:5px 12px;font-size:11px;">Reset</button>
+    </div>
   </div>
   <div class="tab-content active" style="background:none; border:none; padding:16px;">
 
@@ -2134,6 +2140,24 @@ Promise.all([loadDashboard(),loadTracking(),loadTemplates(),loadSignatures(),loa
     AuditLog.init();Nav.init();
     if(window.lucide)lucide.createIcons();
     });
+</script>
+<!-- Campaign composer / Analytics: full pages in an iframe; their server calls go through gw() (see the shim in each file) -->
+<div class="modal-overlay" id="emailFrameModal" onclick="if(event.target===this)closeEmailModal()">
+  <div style="position:relative;width:min(1200px,100%);height:90vh;border-radius:16px;overflow:hidden;background:#fff;">
+    <button class="btn btn-ghost" onclick="closeEmailModal()" title="Close" style="position:absolute;top:8px;right:8px;z-index:2;padding:4px 10px;">&times;</button>
+    <iframe id="emailFrame" title="Email tool" style="width:100%;height:100%;border:0;"></iframe>
+  </div>
+</div>
+<script>
+function openEmailModal(src) {
+  document.getElementById("emailFrame").src = src;
+  document.getElementById("emailFrameModal").classList.add("open");
+}
+function closeEmailModal() {
+  document.getElementById("emailFrameModal").classList.remove("open");
+  document.getElementById("emailFrame").src = "about:blank";
+  if (typeof loadDashboard === "function") inBackground(Promise.all([loadDashboard(), loadTracking()]));
+}
 </script>
 </body>
 </html>
