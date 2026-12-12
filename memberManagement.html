@@ -1209,22 +1209,32 @@ async function saveRoleRow(i) {
         return showMsg('rolesMsg', 'That role already exists.', true);
 
     const row = { 'Role': v.role, 'Description': v.desc, 'Office Bearer': v.officer, 'Active': v.active };
-    try {
-        if (r.id) {
-            await updateSheet(DOMAIN.members, 'CommitteeRoles', r.id, row);
-            // keep Committee rows in step with a renamed role / changed office-bearer flag
-            if (r.role !== v.role || r.officer !== v.officer) {
-                for (const c of committee.filter(c => c.id && c.role === r.role))
-                    await updateSheet(DOMAIN.members, 'Committee', c.id,
-                        { 'Role': v.role, 'Constitutional Office Bearers': v.officer });
-            }
-        } else {
-            const n = Math.max(0, ...committeeRoles.map(x => parseInt(String(x.id).replace(/\D/g, '')) || 0)) + 1;
-            await appendSheet(DOMAIN.members, 'CommitteeRoles', { ID: 'CR' + n, ...row });
+    // Optimistic: update the tables now, write in one request, roll back if it fails.
+    const prevRoles = committeeRoles.map(x => ({ ...x })), prevCommittee = committee.map(x => ({ ...x }));
+    const ops = [];
+    let id = r.id;
+    if (r.id) {
+        ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'CommitteeRoles', hexKey: r.id, updates: row });
+        // keep Committee rows in step with a renamed role / changed office-bearer flag
+        if (r.role !== v.role || r.officer !== v.officer) {
+            committee.filter(c => c.id && c.role === r.role).forEach(c => {
+                ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'Committee', hexKey: c.id,
+                           updates: { 'Role': v.role, 'Constitutional Office Bearers': v.officer } });
+                c.role = v.role;
+            });
         }
-        await loadCommitteeAll();
+    } else {
+        id = 'CR' + (Math.max(0, ...committeeRoles.map(x => parseInt(String(x.id).replace(/\D/g, '')) || 0)) + 1);
+        ops.push({ op: 'append', domain: DOMAIN.members, sheet: 'CommitteeRoles', rowData: { ID: id, ...row } });
+    }
+    committeeRoles[i] = { id, role: v.role, desc: v.desc, officer: v.officer, active: v.active };
+    renderCommitteeRoles(); renderCommittee();
+    try {
+        await batchWrite(ops);
         showMsg('rolesMsg', `Saved ${v.role}.`, false);
     } catch (err) {
+        committeeRoles = prevRoles; committee = prevCommittee;
+        renderCommitteeRoles(); renderCommittee();
         showMsg('rolesMsg', 'Error saving: ' + err.message, true);
     }
 }
@@ -1346,15 +1356,28 @@ async function saveCommitteeRow(i) {
         'Start of Term': v.start, 'End of Term': v.end,
         'Constitutional Office Bearers': !!roleInfo(v.role)?.officer
     };
+    // Optimistic: update the table and member flags now, write everything in one request, roll back on failure.
+    const id = c.id || 'CM' + Date.now().toString(36);
+    const prevCommittee = committee.map(x => ({ ...x }));
+    const ops = [c.id ? { op: 'update', domain: DOMAIN.members, sheet: 'Committee', hexKey: c.id, updates: row }
+                      : { op: 'append', domain: DOMAIN.members, sheet: 'Committee', rowData: { ID: id, ...row } }];
+    committee[i] = { id, role: v.role, member: v.member, email: v.email, phone: v.phone,
+                     notify: v.notify, approve: v.approve, start: v.start, end: v.end };
+    const flagged = [];                                  // members whose Committee flag changes
+    [...new Set([c.member, v.member])].filter(Boolean).forEach(name => {
+        const m = allMembers.find(x => x.name === name), on = committee.some(x => x.member === name);
+        if (!m || parseBoolLike(m.committee) === on) return;
+        ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'Members', hexKey: m.id, updates: { Committee: on } });
+        flagged.push([m, m.committee]); m.committee = on;
+    });
+    renderCommittee();
+    if (flagged.length) filterMemberDirectory();
     try {
-        if (c.id) await updateSheet(DOMAIN.members, 'Committee', c.id, row);
-        else await appendSheet(DOMAIN.members, 'Committee', { ID: 'CM' + Date.now().toString(36), ...row });
-
-        await loadCommittee();
-        const changed = await Promise.all([...new Set([c.member, v.member])].filter(Boolean).map(syncCommitteeFlag));
-        if (changed.some(Boolean)) await loadMembers();
+        await batchWrite(ops);
         showMsg('committeeMsg', `Saved ${v.role}.`, false);
     } catch (err) {
+        committee = prevCommittee; flagged.forEach(([m, old]) => m.committee = old);
+        renderCommittee(); if (flagged.length) filterMemberDirectory();
         showMsg('committeeMsg', 'Error saving: ' + err.message, true);
     }
 }

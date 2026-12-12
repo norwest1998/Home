@@ -542,7 +542,7 @@ async function toggleArchive(id, btn) {
     const f = formats.find(f => gv(f, "formatId") === id), act = isActive(f), used = usageFor(id);
     if (act && used && !confirm(`"${gv(f, "name")}" is used by ${used} series. Archive anyway? Those series keep it.`)) return;
     btn.disabled = true;
-    try { await updateSheet(R, "RacingFormats", id, { active: !act }); await refresh(); }
+    try { await updateSheet(R, "RacingFormats", id, { active: !act }); refreshSoon(); }
     catch (err) { alert("Failed: " + err.message); btn.disabled = false; }
 }
 
@@ -557,7 +557,7 @@ async function cloneFormat(id, btn) {
             allowedClassIds: gv(f, "allowedClassIds"), active: true,
             WeightingFormat: gv(f, "WeightingFormat")
         } }, ...specsFor(id).map(s => ({ op: "append", domain: R, sheet: "RaceSpecs", rowData: specRow(uid("SPC"), nid, s) }))]);
-        await refresh();
+        refreshSoon();
     } catch (err) { alert("Clone failed: " + err.message); }
     btn.disabled = false;
 }
@@ -573,7 +573,7 @@ async function deleteFormat(id, btn) {
     try {
         await batchWrite([...specsFor(id, true).map(s => ({ op: "delete", domain: R, sheet: "RaceSpecs", hexKey: gv(s, "specId") })),
                           { op: "delete", domain: R, sheet: "RacingFormats", hexKey: id }]);
-        await refresh();
+        refreshSoon();
     } catch (err) { alert("Delete failed: " + err.message); btn.disabled = false; }
 }
 
@@ -595,13 +595,15 @@ async function seedDefaults() {
                     configJson: (RACE_TYPES.find(t => t.v === raceType) || {}).cfg || "", active: true } });
         }
         await batchWrite(ops);
-        await refresh();
+        refreshSoon();
     } catch (err) { alert("Seed failed: " + err.message); }
     $("seedBtn").disabled = false;
 }
 $("seedBtn").addEventListener("click", seedDefaults);
 
 async function refresh() { await loadAll(); if (window.AuditLog) AuditLog.load(); }   // audit refresh is non-blocking
+// After a save: show the result now and reload data in the background instead of making the user wait.
+function refreshSoon(then) { refresh().then(then).catch(e => console.warn("Refresh failed:", e)); }
 
 /* ============ SERIES SETUP (CRUD) ============ */
 let editingRgId = null;
@@ -694,7 +696,7 @@ async function saveRegatta() {
         if (editingRgId) await updateSheet(R, "Series", editingRgId, data);
         else await appendSheet(R, "Series", data);
         status(st, "Series saved.", "success");
-        await refresh(); setTimeout(closeRgModal, 700);
+        refreshSoon(); setTimeout(closeRgModal, 700);
     } catch (e) { status(st, "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; }
 }
@@ -705,7 +707,7 @@ $("rgBody").addEventListener("click", async e => {
     if (!btn) return openRgModal(id);
     if (!confirm(`Permanently delete series ${id}? Calendar events and results that reference it will be orphaned.`)) return;
     btn.disabled = true;
-    try { await deleteRow(R, "Series", id); await refresh(); }
+    try { await deleteRow(R, "Series", id); refreshSoon(); }
     catch (err) { status($("rgStatus"), "Delete failed: " + err.message, "error"); btn.disabled = false; }
 });
 $("rgSearch").addEventListener("input", renderRegList);
@@ -861,7 +863,7 @@ async function saveFormat() {
         await batchWrite(ops);                                 // one request instead of one per row
 
         status($("modalStatus"), "Format saved.", "success");
-        await refresh();
+        refreshSoon();
         setTimeout(closeModal, 700);
     } catch (e) { status($("modalStatus"), "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Save Format"; }
@@ -976,7 +978,7 @@ function classAllowed(s, fid) {                 // is each of the series' classe
     });
 }
 async function saveSeries(id, fields, msg) {
-    try { await updateSheet(R, "Series", id, fields); status($("serStatus"), msg || `${id} updated.`, "success"); await refresh(); }
+    try { await updateSheet(R, "Series", id, fields); status($("serStatus"), msg || `${id} updated.`, "success"); refreshSoon(); }
     catch (err) { status($("serStatus"), "Failed: " + err.message, "error"); renderSeries(); }
 }
 $("serBody").addEventListener("change", e => {
@@ -1041,7 +1043,7 @@ function renderEntries() {
 $("entBody").addEventListener("click", async e => {
     const b = e.target.closest("button[data-e]"); if (!b) return;
     b.disabled = true;
-    try { await updateSheet(R, "SeriesEntries", b.dataset.e, { Status: b.dataset.to }); await refresh(); renderEntries(); }
+    try { await updateSheet(R, "SeriesEntries", b.dataset.e, { Status: b.dataset.to }); refreshSoon(renderEntries); }
     catch (err) { status($("entStatus"), "Failed: " + err.message, "error"); b.disabled = false; }
 });
 ["entClose", "entDone"].forEach(i => $(i).addEventListener("click", () => $("entModal").classList.remove("open")));
@@ -1103,7 +1105,7 @@ async function saveClass() {
     try {
         if (editingClsId) await updateSheet(D, "Classes", editingClsId, data); else await appendSheet(D, "Classes", data);
         status(st, "Class saved.", "success");
-        await refresh(); setTimeout(closeClsModal, 700);
+        refreshSoon(); setTimeout(closeClsModal, 700);
     } catch (e) { status(st, "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; }
 }
@@ -1116,7 +1118,7 @@ $("clsBody").addEventListener("click", async e => {
     if (clsRegattas(c)) return alert("This class is used by series.");
     if (!confirm(`Permanently delete class "${gv(c, "ClassName")}"?`)) return;
     btn.disabled = true;
-    try { await deleteRow(D, "Classes", id); await refresh(); }
+    try { await deleteRow(D, "Classes", id); refreshSoon(); }
     catch (err) { status($("clsStatus"), "Delete failed: " + err.message, "error"); btn.disabled = false; }
 });
 $("clsSearch").addEventListener("input", renderClasses);
