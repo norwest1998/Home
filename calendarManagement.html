@@ -52,23 +52,27 @@
     font-family: var(--font-data); font-size: 11px; text-transform: uppercase;
     color: var(--glow); letter-spacing: 0.05em; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
   }
-  .class-pill-list { display: flex; align-items: stretch; gap: 10px; flex-wrap: nowrap; overflow-x: auto; }
+  .class-pill-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;
+  }
   .class-stat-pill {
-    display: flex; align-items: center; gap: 10px; padding: 10px 18px;
-    border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.3);
-    color: var(--foam); font-size: 13px; font-family: var(--font-data); transition: all 0.15s ease;
-    cursor: pointer; flex: 1; min-width: 0; white-space: nowrap;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px;
+    border-radius: 12px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04);
+    color: var(--foam); font: inherit; font-family: var(--font-data); cursor: pointer; text-align: left; width: 100%;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
   }
-  .class-stat-pill:hover {
-    background: rgba(255,106,61,0.15); border-color: rgba(255,106,61,0.4);
+  .class-stat-pill:hover, .class-stat-pill:focus-visible {
+    transform: translateY(-2px); border-color: rgba(255,106,61,0.5); background: rgba(255,106,61,0.08); outline: none;
   }
-  .class-stat-pill img { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; }
-  .class-stat-pill .pill-label { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  .class-stat-pill .count {
-    background: rgba(255,106,61,0.2); color: var(--signal); font-weight: 700;
-    padding: 3px 10px; border-radius: 12px; font-size: 12px; border: 1px solid rgba(255,106,61,0.3);
-    flex-shrink: 0;
+  .class-stat-pill .pill-badge {
+    height: 64px; border-radius: 8px; background: #f4f7fa;
+    display: flex; align-items: center; justify-content: center; padding: 8px 12px;
   }
+  .class-stat-pill .pill-badge img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .class-stat-pill .pill-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .class-stat-pill .pill-label { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .class-stat-pill .count { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--signal); line-height: 1; }
+  .class-stat-pill .pill-next { font-size: 11px; color: var(--foam-dim); }
 
   /* Calendar Bulk Sync Card */
   .calendar-sync-banner {
@@ -1016,6 +1020,8 @@ function classInsignia(className) {
 const now = new Date();
 const CURRENT_SEASON_START = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
 let selectedSeason = String(CURRENT_SEASON_START);
+let pastLoaded = false;          // first load is upcoming events only; "Earlier seasons…" loads the rest
+const PAST_OPT = "__past";
 let selectedClass = "";
 let rescheduledOnly = false;
 let selectedMonth = "";
@@ -1092,15 +1098,30 @@ function seasonEvents() {
   });
 }
 
+let _seasonDropdownBound = false;
 function renderSeasonDropdown() {
   const seasons = Array.from(new Set(eventData.map(e => e.Season).filter(Boolean))).sort().reverse();
   if (!seasons.length) seasons.push(String(CURRENT_SEASON_START));
 
   seasonSelect.innerHTML = seasons.map(s => 
-    `<option value="${s}" ${String(s) === String(selectedSeason) ? 'selected' : ''}>${s}</option>`
-  ).join("");
+    `<option value="${s}" ${String(s).startsWith(String(selectedSeason)) ? 'selected' : ''}>${s}</option>`
+  ).join("") + (pastLoaded ? "" : `<option value="${PAST_OPT}">Earlier seasons…</option>`);
 
-  seasonSelect.addEventListener("change", (e) => {
+  if (_seasonDropdownBound) return;
+  _seasonDropdownBound = true;
+  seasonSelect.addEventListener("change", async (e) => {
+    if (e.target.value === PAST_OPT) {
+      e.target.disabled = true;
+      e.target.options[e.target.selectedIndex].textContent = "Loading earlier seasons…";
+      pastLoaded = true;
+      const cur = selectedSeason;
+      await loadData();
+      const older = Array.from(new Set(eventData.map(x => x.Season).filter(Boolean))).sort().reverse()
+        .find(x => String(x) < String(cur));
+      seasonSelect.disabled = false;
+      if (older) { seasonSelect.value = older; seasonSelect.dispatchEvent(new Event("change")); }
+      return;
+    }
     selectedSeason = e.target.value;
     selectedMonth = "";
     selectedRows.clear();
@@ -1185,14 +1206,26 @@ function renderClassEventsPills() {
     return;
   }
 
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const nextDate = {};
+  seasonRows.forEach(e => {
+    const d = parseLocalDate(e.Date);
+    if (e.Class && d && d >= today && (!nextDate[e.Class] || d < nextDate[e.Class])) nextDate[e.Class] = d;
+  });
+
   classEventsContainer.innerHTML = Object.entries(classCounts)
     .sort(([,a],[,b]) => b - a)
     .map(([className, count]) => `
-    <div class="class-stat-pill" onclick="openClassCalendarModal('${className}')" title="${className} — ${count} events">
-      ${classInsignia(className)}
-      <span class="pill-label">${className}</span>
-      <span class="count">${count}</span>
-    </div>
+    <button type="button" class="class-stat-pill" onclick="openClassCalendarModal('${className}')" title="${className} — ${count} events">
+      <span class="pill-badge">${classInsignia(className)}</span>
+      <span class="pill-row">
+        <span class="pill-label">${className}</span>
+        <span class="count">${count}</span>
+      </span>
+      <span class="pill-next">${nextDate[className]
+        ? "Next: " + nextDate[className].toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
+        : "No upcoming events"}</span>
+    </button>
   `).join("");
 }
 
@@ -2092,6 +2125,16 @@ function inferSeason(dateStr) {
 /* =========================================================
    INITIAL DATA LOAD
 ========================================================= */
+// Upcoming events only until earlier seasons are asked for. The gateway filters on dateFrom;
+// the local filter keeps this right against a gateway that ignores it.
+async function fetchEvents() {
+  if (pastLoaded) return fetchSheet(DOMAIN.calendar, "Event Data");
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const data = await gw({ action: "fetch", domain: DOMAIN.calendar, sheet: "Event Data", dateFrom: iso, dateField: "Date" });
+  return (data.values ?? []).filter(e => { const d = parseLocalDate(e.Date); return !d || d >= t; });
+}
+
 async function loadData() {
   eventsBody.innerHTML = `<tr class="table-loading-row"><td colspan="7"><div class="section-loading"><span class="spinner"></span> Loading events…</div></td></tr>`;
   const classEventsContainer = document.getElementById("classEventsPills");
@@ -2108,7 +2151,13 @@ async function loadData() {
   if (selectedEventCard) selectedEventCard.innerHTML = `<div class="section-loading"><span class="spinner"></span> Loading…</div>`;
 
   try {
-    eventData = await fetchSheet(DOMAIN.calendar, "Event Data" );
+    const [events, cls, series, formats] = await Promise.all([
+      fetchEvents(),
+      fetchSheet(DOMAIN.members, "Classes"),
+      fetchSheet(DOMAIN.racing, "Series"),
+      fetchSheet(DOMAIN.racing, "RacingFormats")
+    ]);
+    eventData = events;
     eventData.forEach(e => {
       if (!e.HexKey) e.HexKey = `${e.Date}|${e.Start || ""}|${e.Class || ""}`;
       if (!e.Season) e.Season = inferSeason(e.Date);
@@ -2117,9 +2166,9 @@ async function loadData() {
       if (!e.EventName && e.Event) e.EventName = e.Event;
     });
 
-    classes  = await fetchSheet(DOMAIN.members, "Classes");
-    seriesList = (await fetchSheet(DOMAIN.racing, "Series")).filter(r => gv(r,"ID"));
-    formatList = await fetchSheet(DOMAIN.racing, "RacingFormats");
+    classes  = cls;
+    seriesList = series.filter(r => gv(r,"ID"));
+    formatList = formats;
 
     renderSeasonDropdown();
     renderMonthDropdown();
@@ -2133,6 +2182,7 @@ async function loadData() {
     const pre = new URLSearchParams(location.search).get("reschedule");
     if (pre) {
       history.replaceState(null, "", location.pathname);
+      if (!eventData.some(e => e.HexKey === pre) && !pastLoaded) { pastLoaded = true; await loadData(); }
       if (eventData.some(e => e.HexKey === pre)) selectEvent(pre);
       else logAction("Event to reschedule was not found.");
     }
