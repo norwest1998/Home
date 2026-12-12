@@ -126,28 +126,98 @@ const AuditLog = {
         btn.textContent = 'Load older';
     },
 
-    // Page views for one session (admins only; others get the gateway's refusal as a message).
-    async showSession(sid) {
-        let ov = document.getElementById('auditSessionModal');
+    // Shared overlay for the entry and session modals. Click outside or press Esc to close.
+    _modal(title, html) {
+        let ov = document.getElementById('auditModal');
         if (!ov) {
             ov = document.createElement('div');
-            ov.id = 'auditSessionModal';
+            ov.id = 'auditModal';
             ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;';
-            ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+            ov.addEventListener('click', e => { if (e.target === ov || e.target.dataset.close) ov.remove(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('auditModal')?.remove(); });
             document.body.appendChild(ov);
         }
-        const box = c => `<div class="panel" style="max-width:520px;width:92%;max-height:70vh;overflow:auto;padding:16px;">
-            <h3 style="margin:0 0 10px;">Session ${escapeHtml(sid)}</h3>${c}</div>`;
-        ov.innerHTML = box('<span class="spinner"></span> Loading page views…');
+        ov.innerHTML = `<div class="panel" style="max-width:760px;width:94%;max-height:80vh;overflow:auto;padding:16px 18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h3 style="margin:0;">${escapeHtml(title)}</h3>
+                <button class="btn btn-ghost" data-close="1" style="padding:3px 10px;font-size:11px;">Close</button>
+            </div>${html}</div>`;
+    },
+
+    // Page views for one session (admins only; others get the gateway's refusal as a message).
+    async showSession(sid) {
+        this._modal('Session ' + sid, '<span class="spinner"></span> Loading page views…');
         try {
             const res = await apiGet("getSessionPageViews", { sessionId: sid });
             const v = res.values || [];
-            ov.innerHTML = box(v.length ? `<table class="log-table"><thead><tr><th>Time</th><th>Page</th><th>User</th></tr></thead><tbody>${
+            this._modal('Session ' + sid, v.length ? `<table class="log-table"><thead><tr><th>Time</th><th>Page</th><th>User</th></tr></thead><tbody>${
                 v.map(x => `<tr><td style="white-space:nowrap;">${fmtTime(x.Timestamp)}</td><td>${escapeHtml(x.Page)}</td><td>${escapeHtml(x.Email)}</td></tr>`).join('')
             }</tbody></table>` : '<p>No page views recorded for this session.</p>');
         } catch (err) {
-            ov.innerHTML = box(`<p>${escapeHtml(err.message)}</p>`);
+            this._modal('Session ' + sid, `<p>${escapeHtml(err.message)}</p>`);
         }
+    },
+
+    _json(v) {
+        const t = String(v ?? '').trim();
+        if (!t.startsWith('{')) return null;
+        try { const o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (_) { return null; }
+    },
+
+    _cell(v) {
+        const t = typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '');
+        return t === '' ? '<span style="opacity:.4">—</span>' : escapeHtml(t);
+    },
+
+    // Full entry: details, then Old vs New. JSON records are compared field by field with changes highlighted.
+    showEntry(i) {
+        const e = this._shown[i];
+        if (!e) return;
+        const isError = this._isError(e);
+        const meta = [
+            ['Time', fmtTime(e.timestamp)], ['User', escapeHtml(e.memberName)], ['Email', escapeHtml(e.email)],
+            ['Session', e.sessionId ? `<a href="#" onclick="event.preventDefault();AuditLog.showSession('${escapeHtml(e.sessionId)}')">${escapeHtml(e.sessionId)}</a>` : ''],
+            ['Domain / Sheet', escapeHtml([e.domain, e.sheet].filter(Boolean).join(' / '))], ['Action', escapeHtml(e.action)],
+            ['Key', `<span style="font-family:monospace;">${escapeHtml(e.hexCode)}</span>`], ['Field', escapeHtml(e.field)],
+            ['Status', `<span class="badge ${isError ? 'badge-expired' : 'badge-full'}">${isError ? 'Fail' : 'OK'}</span>`]
+        ].filter(([, v]) => v).map(([k, v]) =>
+            `<div style="font-size:11px;color:var(--foam-dim);">${k}</div><div style="word-break:break-word;">${v}</div>`).join('');
+
+        const ob = this._json(e.before), na = this._json(e.after);
+        let cmp;
+        if (ob || na) {
+            const keys = [...new Set([...Object.keys(ob || {}), ...Object.keys(na || {})])];
+            cmp = `<table class="log-table"><thead><tr><th>Field</th>${ob ? '<th>Old Record</th>' : ''}${na ? '<th>New Record</th>' : ''}</tr></thead><tbody>${
+                keys.map(k => {
+                    const changed = ob && na && JSON.stringify(ob[k]) !== JSON.stringify(na[k]);
+                    return `<tr style="${changed ? 'background:rgba(255,200,0,.12);' : ''}"><td><strong>${escapeHtml(k)}</strong></td>${
+                        ob ? `<td style="word-break:break-word;">${this._cell(ob[k])}</td>` : ''}${
+                        na ? `<td style="word-break:break-word;">${this._cell(na[k])}</td>` : ''}</tr>`;
+                }).join('')}</tbody></table>`;
+        } else {
+            const box = (label, v, err) => `<div style="flex:1;min-width:220px;"><div style="font-size:11px;color:var(--foam-dim);margin-bottom:4px;">${label}</div>
+                <div style="white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.25);border:1px solid var(--glass-border);border-radius:8px;padding:8px 10px;">${
+                err ? `<span class="val-error">${this._cell(v)}</span>` : this._cell(v)}</div></div>`;
+            cmp = `<div style="display:flex;gap:12px;flex-wrap:wrap;">${box('Old Value', e.before)}${box('New Value', e.after, isError)}</div>`;
+        }
+        this._modal('Audit entry', `<div style="display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin-bottom:14px;">${meta}</div>${cmp}`);
+    },
+
+    _isError(e) {
+        return String(e.success || '').toLowerCase() === 'failed' || String(e.after || '').startsWith('ERROR:');
+    },
+
+    // One-line preview for the table; the modal shows everything.
+    _preview(e) {
+        const ob = this._json(e.before), na = this._json(e.after);
+        if (ob || na) {
+            const n = Object.keys(na || ob).length;
+            const ch = ob && na ? Object.keys({ ...ob, ...na }).filter(k => JSON.stringify(ob[k]) !== JSON.stringify(na[k])).length : null;
+            return ch != null ? `${ch} field${ch === 1 ? '' : 's'} changed` : `${na ? 'New' : 'Old'} record · ${n} fields`;
+        }
+        const cut = v => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
+        const b = cut(e.before), a = cut(e.after);
+        return b && a ? `${escapeHtml(b)} → ${escapeHtml(a)}` : escapeHtml(a || b) || '<span style="opacity:.4">—</span>';
     },
 
     render() {
@@ -159,74 +229,28 @@ const AuditLog = {
         }
         if (q) {
             entries = entries.filter(e =>
-                ['memberName','action','domain','sheet','field','before','after']
+                ['memberName','action','hexCode','domain','sheet','field','before','after']
                 .some(k => String(e[k] || '').toLowerCase().includes(q))
             );
         }
 
+        this._shown = entries;
         document.getElementById('auditBody').innerHTML = entries.map((e, i) => {
-            const isError = String(e.success || '').toLowerCase() === 'failed'
-                         || String(e.after || '').startsWith('ERROR:');
-            const uid = `al${i}`;
+            const isError = this._isError(e);
             return `
-            <tr class="${isError ? 'audit-error' : ''}">
+            <tr class="${isError ? 'audit-error' : ''}" style="cursor:pointer;" title="View details" onclick="AuditLog.showEntry(${i})">
                 <td style="white-space:nowrap;">${fmtTime(e.timestamp)}</td>
-                <td>${escapeHtml(e.memberName)}${e.sessionId ? `<br><a href="#" style="font-size:10px;color:var(--foam-dim);"
-                    onclick="event.preventDefault();AuditLog.showSession('${escapeHtml(e.sessionId)}')">session ${escapeHtml(e.sessionId)}</a>` : ''}</td>
+                <td>${escapeHtml(e.memberName)}</td>
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.domain)}</td>
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.sheet)}</td>
                 <td>${escapeHtml(e.action)}</td>
+                <td style="font-size:11px;font-family:monospace;color:var(--foam-dim);">${escapeHtml(e.hexCode)}</td>
                 <td>${escapeHtml(e.field)}</td>
-                <!-- Pass the full entry object 'e' here instead of just before/after -->
-                <td>${this._valTabs(e, isError, uid)}</td>
+                <td style="font-size:11px;">${this._preview(e)}</td>
                 <td><span class="badge ${isError ? 'badge-expired' : 'badge-full'}">${isError ? 'Fail' : 'OK'}</span></td>
             </tr>`;
         }).join('');
         document.getElementById('auditEmpty').style.display = entries.length ? 'none' : 'block';
-    },
-
-    _valTabs(e, isError, uid) {
-        const bSafe = escapeHtml(e.before);
-        const aSafe = escapeHtml(e.after);
-        
-        // Inject a view button for Appended records containing JSON
-        let viewBtn = '';
-        const isAppend = e.action.toLowerCase().includes('append') && String(e.after).trim().startsWith('{');
-        const isDelete = e.action.toLowerCase().includes('delete') && String(e.before).trim().startsWith('{');
-
-        if (isAppend || isDelete) {
-            const encodedData = encodeURIComponent(isAppend ? e.after : e.before);
-            viewBtn = `
-                <div style="margin-top: 8px;">
-                    <button class="btn btn-ghost" style="padding: 4px 10px; font-size: 11px;" 
-                        onclick="viewRecordModal('${escapeHtml(e.domain)}', '${escapeHtml(e.sheet)}', '${encodedData}')">
-                        View Record
-                    </button>
-                </div>`;
-        }
-
-        if (isAppend || isDelete) {
-            return viewBtn;
-        }
-
-        return `
-        <div class="val-tabs">
-            <div class="val-tab-btns">
-                <button class="active" onclick="AuditLog._switchTab('${uid}','before',this)">Before</button>
-                <button onclick="AuditLog._switchTab('${uid}','after',this)">After</button>
-            </div>
-            <div class="val-content" id="val-${uid}">${bSafe || '<span style="opacity:.4">—</span>'}</div>
-            <div class="val-content" id="val-${uid}-after" style="display:none;">
-                ${isError ? `<span class="val-error">${aSafe}</span>` : (aSafe || '<span style="opacity:.4">—</span>')}
-            </div>
-        </div>`;
-    },
-
-    _switchTab(uid, tab, btn) {
-        btn.closest('.val-tab-btns').querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`val-${uid}`).style.display          = tab === 'before' ? '' : 'none';
-        document.getElementById(`val-${uid}-after`).style.display    = tab === 'after'  ? '' : 'none';
     }
 };
 window.AuditLog = AuditLog;
