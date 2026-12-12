@@ -1432,14 +1432,16 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
             const oldSummary = n
                 ? `Topic:${gv(n,"Topic")} | Date:${gv(n,"Date")} | Note:${gv(n,"Note").slice(0,100)}`
                 : editingNoteId;
-            await deleteRow(DOMAIN.notes, "Notes", editingNoteId);
-            const related = actions.filter(a => gv(a,"NoteID") === editingNoteId);
-            for (const a of related) {
-                await deleteRow(DOMAIN.notes, "Actions", gv(a,"ActionID"));
-            }
-            await loadAll();
-            await AuditLog.load();;
+            const id = editingNoteId;
+            const related = actions.filter(a => gv(a,"NoteID") === id);
+            await batchWrite([{ op: "delete", domain: DOMAIN.notes, sheet: "Notes", hexKey: id },
+                              ...related.map(a => ({ op: "delete", domain: DOMAIN.notes, sheet: "Actions", hexKey: gv(a,"ActionID") }))]);
+            notes = notes.filter(n => gv(n,"NoteID") !== id);
+            actions = actions.filter(a => gv(a,"NoteID") !== id);
+            refreshViews();
             closeNoteModal();
+            inBackground(loadAll(true));
+            AuditLog.load();
         } catch(e) { showModalStatus("Delete failed: " + e.message, "error"); }
     }
 
@@ -1692,7 +1694,7 @@ table.actions-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
         try {
             await appendSheet(DOMAIN.notes, "Topics", { TopicID: noteId(), Topic: v });
             inp.value = "";
-            await loadAll();
+            await loadAll(true);
             // Populate the new topic into the Note modal dropdown
             document.getElementById("fTopic").value = v;
             // Close the topic modal

@@ -289,6 +289,11 @@ async function appendSheet(domain, sheetName, rowData) {
 // Runs in order, stops at the first failure (earlier ops stay applied). If the gateway predates batchWrite it
 // answers exactly "Forbidden" before running anything, so we fall back to one request per op.
 async function batchWrite(ops) {
+    if (ops.length > 50) {                       // gateway limit is 50 ops per request
+        let completed = 0;
+        for (let i = 0; i < ops.length; i += 50) completed += (await batchWrite(ops.slice(i, i + 50))).completed || 0;
+        return { success: true, completed };
+    }
     try {
         const data = await gw({ action: "batchWrite", ops: ops });
         warnGateway(data);
@@ -303,6 +308,11 @@ async function batchWrite(ops) {
         }
         return { success: true, completed: ops.length, fallback: true };
     }
+}
+
+// Reload after a save that has already succeeded, without making the user wait for it.
+function inBackground(promise, label = "Background refresh") {
+    Promise.resolve(promise).catch(e => console.warn(label + " failed:", e));
 }
 
 async function deleteRow(domain, sheetName, hexKey) {    

@@ -193,13 +193,14 @@ const COLS = m => ({ matchId: m.matchId, seriesId: selId, season: SEASON, stage:
     winner: m.winner || "", status: m.status || "scheduled", pointsA: m.pointsA ?? "", pointsB: m.pointsB ?? "" });
 
 async function addMatches(list) {
-    for (const [i, m] of list.entries()) {
-        say(`<span class="spinner"></span> Creating matches ${i + 1}/${list.length}…`);
+    say(`<span class="spinner"></span> Creating ${list.length} matches…`);
+    const rows = list.map(m => {
         const row = COLS({ ...m, matchId: uid("MCH") });
         if (row.status === "bye") { row.pointsA = 0; row.pointsB = 0; }
-        await appendSheet(R, "Matches", row);
-        matches.push(normMatch(row));
-    }
+        return row;
+    });
+    await batchWrite(rows.map(row => ({ op: "append", domain: R, sheet: "Matches", rowData: row })));   // one request
+    rows.forEach(row => matches.push(normMatch(row)));
 }
 
 async function run(fn) {

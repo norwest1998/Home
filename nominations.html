@@ -104,7 +104,7 @@ function agree(text) {
 async function submit(btn, payload, done) {
   if (payload.agree === false) { $("#merr").textContent = "Please tick the confirmation box."; return; }
   btn.disabled = true; $("#merr").textContent = "";
-  try { await call(payload); closeModal(); show(done); await load(); }
+  try { await call(payload); closeModal(); show(done); load().catch(e => console.warn("Refresh failed:", e)); }
   catch (e) { $("#merr").textContent = e.message; btn.disabled = false; }
 }
 

@@ -108,7 +108,7 @@ $("grid").addEventListener("click", async e => {
         else if (confirm("Withdraw this boat from the series?")) await gw({ action: "withdrawSeries", entryId: b.dataset.entry });
         else { b.disabled = false; return; }
         say(b.dataset.act === "enter" ? "Entered." : "Withdrawn.", "success");
-        await load();
+        load().catch(e => console.warn("Refresh failed:", e));   // don't block on the reload
     } catch (err) { say(err.message, "error"); b.disabled = false; }
 });
 
