@@ -362,7 +362,13 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
 <div class="modal-overlay" id="composeModal">
   <div class="modal compose-modal">
     <div class="modal-header">
-      <h3><i data-lucide="mail-plus"></i> Compose Email</h3>
+      <div>
+        <h3><i data-lucide="mail-plus"></i> <span id="composeTitle">Compose Email</span></h3>
+        <div id="resendBanner" style="display:none;margin-top:6px;font-size:12px;color:var(--foam-dim);gap:14px;align-items:center;flex-wrap:wrap;">
+          <span>Resend of <b id="resendOfLabel" style="color:var(--foam);"></b></span>
+          <label class="check-row" id="resendAllWrap"><input type="checkbox" id="resendAll"> All original recipients (<span id="resendAllN">0</span>)</label>
+        </div>
+      </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn btn-ghost icon-btn" id="resetComposeBtn" style="padding:5px 12px;font-size:11px;"><i data-lucide="rotate-ccw"></i> Reset</button>
         <button class="modal-close" id="composeClose" title="Close"><i data-lucide="x"></i></button>
@@ -711,33 +717,6 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
   </div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════
-     SENT DETAILS & RESEND MODAL
-     ══════════════════════════════════════════════════════ -->
-<div class="modal-overlay" id="sentDetailsModal">
-  <div class="modal large-modal">
-    <div class="modal-header">
-      <h3 id="sentModalTitle">Sent Email Details</h3>
-      <button class="modal-close" id="sentModalClose">✕</button>
-    </div>
-    <div class="detail-grid">
-      <div class="detail-item"><span class="detail-label">Subject</span><span class="detail-value" id="sDetailSubject"></span></div>
-      <div class="detail-item"><span class="detail-label">Sent At</span><span class="detail-value" id="sDetailSentAt"></span></div>
-    </div>
-    <div class="detail-grid">
-      <div class="detail-item full"><span class="detail-label">Recipient</span><span class="detail-value" id="sDetailRecipient"></span></div>
-    </div>
-    <div class="detail-item full" style="margin-top:10px;">
-      <span class="detail-label">Email Body</span>
-      <div class="detail-value" id="sDetailBody" style="max-height:250px; overflow-y:auto; background:rgba(255,255,255,0.04); padding:12px; font-family:Arial,sans-serif; color:#111; border-radius:8px;"></div>
-    </div>
-    <div class="modal-footer">
-      <span class="modal-status" id="sentModalStatus"></span>
-      <button class="btn btn-ghost" id="sentModalCloseBtn">Close</button>
-      <button class="btn btn-primary" id="resendBtn">Resend Email</button>
-    </div>
-  </div>
-</div>
 
 <!-- ══════════════════════════════════════════════════════
      TEMPLATE MODAL
@@ -1252,8 +1231,6 @@ function fmtDateMMM(v) {
   return `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}, ${d.getFullYear()}`;
 }
 
-let activeResendRecord = null;
-let activeResendSentRec = null;
 
 function renderTracking(){
   const q=document.getElementById("trackSearch").value.trim().toLowerCase();
@@ -1293,142 +1270,15 @@ function renderTracking(){
       const r = trackRows.find(row => (row["Key"] || "") === key);
       if (!r) return;
 
-      // Display a Spinner in the Row status cell while loading
       const statusCell = tr.cells[2];
       const originalStatusHTML = statusCell.innerHTML;
       statusCell.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;display:inline-block;"></span>`;
-
-      try {
-        const sentRows = await eFetch("Sent");
-        const sentRec = sentRows.find(s => s["Sent ID"] === r["Batch Key"] || s["Sent ID"] === r["Key"] || s["Key"] === r["Batch Key"]) || sentRows[0];
-
-        openSentDetailsModal(r, sentRec);
-      } catch (e) {
-        showToast("Error loading sent details: " + e.message, "error");
-      } finally {
-        statusCell.innerHTML = originalStatusHTML;
-      }
+      try { await openResend(r); }
+      catch (e) { showToast("Error loading the original email: " + e.message, "error"); }
+      finally { statusCell.innerHTML = originalStatusHTML; }
     });
   });
 }
-
-function openSentDetailsModal(r, sentRec) {
-  activeResendRecord = r;
-  activeResendSentRec = sentRec;
-
-  document.getElementById("sDetailSubject").textContent = sentRec?.["Subject"] || r?.["Key"] || "—";
-  document.getElementById("sDetailSentAt").textContent = fmtDate(sentRec?.["Sent At"] || r?.["Date Sent"]);
-  document.getElementById("sDetailRecipient").textContent = `${r["Contact Name"] || "—"} (${r["Recipient Email"] || "—"})`;
-  document.getElementById("sDetailBody").innerHTML = sentRec?.["Body HTML"] || r?.["Body HTML"] || "<em style='color:#777;'>No body content found.</em>";
-
-  const msg = document.getElementById("sentModalStatus");
-  msg.textContent = ""; msg.className = "modal-status";
-
-  document.getElementById("sentDetailsModal").classList.add("open");
-}
-
-function closeSentDetailsModal() {
-  document.getElementById("sentDetailsModal").classList.remove("open");
-  activeResendRecord = null;
-  activeResendSentRec = null;
-}
-
-async function handleResend() {
-  if (!activeResendRecord) return;
-  const btn = document.getElementById("resendBtn");
-  const statusEl = document.getElementById("sentModalStatus");
-  btn.disabled = true;
-  btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;display:inline-block;"></span> Resending…`;
-
-  try {
-    const r = activeResendRecord;
-    const sentRec = activeResendSentRec;
-    const batchKey = r["Batch Key"] || uid();
-    const subject = sentRec?.["Subject"] || "Resend Email";
-    const bodyHtml = sentRec?.["Body"] || "";
-    const email = r["Recipient Email"];
-    const name = r["Contact Name"] || email;
-
-    if (!email) throw new Error("No recipient email address found.");
-
-    const recipientPayloads = [{
-      email: email,
-      name: name,
-      key: batchKey + "-" + uid(),
-      resolvedBody: bodyHtml
-    }];
-
-    // 1. Send via Gateway
-    const res = await gw({
-      action: "sendNow",
-      batchKey: batchKey,
-      subject: subject,
-      cc: sentRec?.["CC"] || "",
-      bcc: sentRec?.["BCC"] || "",
-      recipients: recipientPayloads
-    }, EMAIL_GATEWAY_URL);
-
-    const x = res.results?.[0] || {};
-    if (!x.ok) throw new Error(x.error || "Failed to send email");
-
-    // 2. Append Sent Record
-    const newSentRecord = {
-      "Sent ID": batchKey,
-      "Key": sentRec?.["Key"] || "RESEND",
-      "Subject": subject,
-      "To": email,
-      "CC": sentRec?.["CC"] || "",
-      "Sent At": new Date().toISOString(),
-      "Body": bodyHtml,
-      "Template ID": sentRec?.["Template ID"] || "",
-      "Recipient Count": 1
-    };
-    const sentOps = [{ op: "append", domain: TRACKING_DOMAIN, sheet: "Sent", rowData: newSentRecord }];
-
-    // 3. Update Tracking Record Status
-    const trackingUpdates = {
-      "Email Status": "Sent",
-      "Date Sent": new Date().toISOString(),
-      "Date Updated": new Date().toISOString(),
-      "Thread ID": x.threadId || "",
-      "Comments": "Resent successfully"
-    };
-    if (r["Key"]) sentOps.push({ op: "update", domain: TRACKING_DOMAIN, sheet: "Tracking", hexKey: r["Key"], updates: trackingUpdates });
-    await batchWrite(sentOps);                                  // Sent + Tracking in one request
-    if (r["Key"]) Object.assign(r, trackingUpdates);
-    renderTracking(); renderStats();
-
-    // 4. Refresh Dashboard, Tracking & Audit Log in the background
-    inBackground(gw({ action: "refreshDashboard", batchKey: batchKey, title: subject }, EMAIL_GATEWAY_URL)
-      .then(() => Promise.all([loadTracking(), loadDashboard()])));
-    if (typeof AuditLog !== "undefined" && AuditLog.load) AuditLog.load();
-
-    statusEl.textContent = "Email resent successfully!";
-    statusEl.className = "modal-status visible success";
-    showToast("Email resent successfully", "success");
-
-    // Close Modal on completion
-    setTimeout(() => {
-      closeSentDetailsModal();
-    }, 800);
-
-  } catch (e) {
-    statusEl.textContent = "Error: " + e.message;
-    statusEl.className = "modal-status visible error";
-    showToast("Resend failed: " + e.message, "error");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Resend Email";
-  }
-}
-
-// Wire up Sent Details Modal buttons
-document.getElementById("sentModalClose").addEventListener("click", closeSentDetailsModal);
-document.getElementById("sentModalCloseBtn").addEventListener("click", closeSentDetailsModal);
-document.getElementById("resendBtn").addEventListener("click", handleResend);
-document.getElementById("sentDetailsModal").addEventListener("click", e => {
-  if (e.target === e.currentTarget) closeSentDetailsModal();
-});
 
 /* ── Record modal ── */
 function openRecordModal(key, isBatch) {
@@ -1847,7 +1697,7 @@ function resolveVariables(html, member){
 }
 
 /* ── Sent sheet record ─────────────────────────────────── */
-async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList, ccList, schedTime){
+async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList, ccList, schedTime, extra={}){
   const sentRecord = {
     "Sent ID":      batchKey,
     "Key":          campaignKey,
@@ -1858,7 +1708,13 @@ async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList,
     "Sent At":      schedTime||new Date().toISOString(),
     "Body":         bodyHtml,
     "Template ID":  selectedTmplId||"",
-    "Recipient Count": toList.split(",").filter(Boolean).length
+    "Recipient Count": toList.split(",").filter(Boolean).length,
+    // kept so a resend can rebuild the email: body above is without signature when Signature ID is set
+    "Signature ID":   extra.signatureId||"",
+    "BCC":            extra.bcc||"",
+    "Attachments":    JSON.stringify(extra.attachments||[]),
+    "Reply Expected": extra.replyExpected?"Yes":"No",
+    "Resend Of":      extra.resendOf||""
   };
   await appendSheet(TRACKING_DOMAIN,"Sent",sentRecord);
   return batchKey;
@@ -1886,7 +1742,7 @@ async function saveDraft(){
       "CC":           ccList,
       "BCC":          bccList,
       "Body":         JSON.stringify({ html: quillBody.root.innerHTML, attachments: await stashAttachments(),
-                                   replyExpected: document.getElementById("replyExpected").checked }),
+                                   replyExpected: document.getElementById("replyExpected").checked, resendOf }),
       "Template ID":  selectedTmplId||"",
       "Signature ID": document.getElementById("sigSelect").value,
       "Scheduled":    document.getElementById("scheduleType").value==="scheduled"?document.getElementById("scheduleDateTime").value:"",
@@ -1972,6 +1828,7 @@ function openDraft(id) {
   document.getElementById("replyExpected").checked = body.replyExpected !== false;
   attachments = (body.attachments?.items || []).map(f => ({ kind: "drive", id: f.id, name: f.name, size: f.size || 0 }));
   renderAttachments();
+  if (body.resendOf) showResendBanner(body.resendOf, null);
   document.getElementById("sigSelect").value = d["Signature ID"] || "";
   updateSigPreview();
 
@@ -2057,6 +1914,7 @@ async function sendEmail(){
       ${isScheduled?`<dt>Send at</dt><dd>${escapeHtml(new Date(schedTime).toLocaleString())}</dd>`:""}</dl>`,
       isScheduled?"Schedule":"Send now");
     if(!ok) return;
+    const att=await stashAttachments();     // uploads/Notes filed in Drive so Sent can keep their IDs for a resend
     const batchKey=uid();
     const campaignKey=t?.["Name"]||"MANUAL-"+Date.now();
     const ccList=recipientsCC.values.map(v=>v.email).join(", ");
@@ -2074,18 +1932,18 @@ async function sendEmail(){
       "Thread ID":x.threadId||"","Recipient Email":r.email,"Open Count":0,"Reply Expected":replyExpected?"Yes":"No",
       // campaign details for the Analytics Dashboard, which reads Tracking only
       "Subject":subject,"Template":t?.["Name"]||"","Attachments":attachments.map(a=>a.name).join("\n"),
-      "Sent By":JSON.parse(localStorage.getItem("SMMC_USER")||"{}").email||"","CC":ccList,"BCC":bccList,
+      "Sent By":JSON.parse(localStorage.getItem("SMMC_USER")||"{}").email||"","CC":ccList,"BCC":bccList,"Resend Of":resendOf||"",
       "Contact Role":r.role||""});
     
     let okSent = 0
     if(isScheduled){
       await gw({action:"createScheduledTrigger",draftId:batchKey,scheduledAt:new Date(schedTime).toISOString(),
         subject,to:allTo.join(", "),cc:ccList,bcc:bccList,body:rawBody+sigHtml,key:campaignKey,
-        templateId:selectedTmplId||"",recipients:recipientPayloads,attachments:await stashAttachments()},EMAIL_GATEWAY_URL);
+        templateId:selectedTmplId||"",recipients:recipientPayloads,attachments:att,replyExpected,resendOf:resendOf||""},EMAIL_GATEWAY_URL);
       await batchWrite(recipientPayloads.map(r=>({op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,"Scheduled",{dateSent:new Date(schedTime).toISOString()})})));
       showToast(`Scheduled for ${new Date(schedTime).toLocaleString()}.`,"success");
     } else {
-      const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads,attachments:attachSpec()},EMAIL_GATEWAY_URL);
+      const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads,attachments:{driveIds:att.driveIds}},EMAIL_GATEWAY_URL);
       if(!Array.isArray(res.results)) throw new Error("Email gateway returned no results (stale deployment?)");
       
       const by=Object.fromEntries(res.results.map(x=>[x.email,x]));
@@ -2094,7 +1952,8 @@ async function sendEmail(){
       if(!okN) throw new Error("No emails were sent: "+(res.results[0]?.error||"unknown error"));
       await batchWrite(recipientPayloads.map(r=>{ const x=by[r.email]||{};      // one request for all recipients
         return {op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,x.ok?"Sent":"Failed",{threadId:x.threadId,comments:x.ok?"":x.error})}; }));
-      await recordSentEmail(batchKey,campaignKey,subject,rawBody+sigHtml,allTo.join(", "),ccList,null);
+      await recordSentEmail(batchKey,campaignKey,subject,sig?rawBody:rawBody+sigHtml,allTo.join(", "),ccList,null,
+        {signatureId:sig?.["SignatureID"]||"",bcc:bccList,attachments:att.items,replyExpected,resendOf});
       if(okN<res.results.length) showToast(`${res.results.length-okN} email(s) failed, see Tracking`,"error");
     }
     const draftDone = currentDraftId ? deleteRow(TRACKING_DOMAIN,"Drafts",currentDraftId).catch(e=>console.warn("Draft cleanup failed:",e)) : null;
@@ -2138,6 +1997,10 @@ function resetCompose(){
   document.getElementById("sendStatus").textContent="";
   document.getElementById("replyExpected").checked=true;
   attachments=[]; renderAttachments();
+  resendOf=null; resendRecipients=null;
+  document.getElementById("resendBanner").style.display="none";
+  document.getElementById("resendAll").checked=false;
+  document.getElementById("composeTitle").textContent="Compose Email";
   document.getElementById("attachDriveLink").value="";
   document.getElementById("notesPicker").style.display="none";
   composeSaved=true;
@@ -2310,6 +2173,58 @@ function noteHtml(n, acts) {
   </body></html>`;
 }
 
+/* ── Resend (Tracking row → Compose in Resend mode) ────── */
+let resendOf = null;           // original Batch Key; written to Tracking and Sent as "Resend Of"
+let resendRecipients = null;   // { one: [email], all: [emails] }
+
+async function openResend(r) {
+  const batch = r["Batch Key"];
+  const sent = (await eFetch("Sent")).find(x => x["Sent ID"] === batch);
+  if (!sent) throw new Error("No Sent record for this batch, so the original message can't be loaded.");
+  resetCompose();
+
+  let subj = String(sent["Subject"] || "");
+  const pSel = document.getElementById("subjectPrefix");
+  const hit = [...pSel.options].find(o => o.value && subj.startsWith(o.value + " "));
+  if (hit) { pSel.value = hit.value; subj = subj.slice(hit.value.length + 1); }
+  document.getElementById("emailSubject").value = subj;
+
+  selectedTmplId = sent["Template ID"] || null;
+  document.getElementById("composeTemplate").value = selectedTmplId || "";
+  quillBody.root.innerHTML = sent["Body"] || "";                 // older rows include the signature in the body
+  document.getElementById("sigSelect").value = sent["Signature ID"] || "";
+  updateSigPreview();
+  const rx = sent["Reply Expected"] || r["Reply Expected"];
+  document.getElementById("replyExpected").checked = String(rx || "").toLowerCase() === "yes";
+  let items = []; try { items = JSON.parse(sent["Attachments"] || "[]"); } catch (_) {}
+  attachments = items.filter(f => f.id).map(f => ({ kind: "drive", id: f.id, name: f.name, size: f.size || 0 }));
+  renderAttachments();
+  String(sent["CC"]  || "").split(",").map(e => e.trim()).filter(Boolean).forEach(e => recipientsCC.addValue({ email: e, name: "" }));
+  String(sent["BCC"] || "").split(",").map(e => e.trim()).filter(Boolean).forEach(e => recipientsBCC.addValue({ email: e, name: "" }));
+
+  const all = [...new Set(trackRows.filter(t => t["Batch Key"] === batch).map(t => String(t["Recipient Email"] || "").trim()).filter(Boolean))];
+  resendRecipients = { one: [r["Recipient Email"]].filter(Boolean), all };
+  setComposeRecipients(resendRecipients.one);
+  showResendBanner(batch, all.length, sent["Subject"]);
+  if (items.length && attachments.length < items.length) showToast("Some original attachments could not be restored", "error");
+  openCompose();
+  composeSaved = true;
+}
+function showResendBanner(batch, allN, subject) {
+  resendOf = batch;
+  document.getElementById("composeTitle").textContent = "Resend Email";
+  document.getElementById("resendOfLabel").textContent = subject || batch;
+  document.getElementById("resendAllWrap").style.display = allN ? "" : "none";
+  document.getElementById("resendAllN").textContent = allN || 0;
+  document.getElementById("resendBanner").style.display = "flex";
+}
+function setComposeRecipients(emails) {
+  selectedMemberEmails.clear(); recipientsTo.clear();
+  const known = new Set(members.map(m => getMemberEmail(m).toLowerCase()).filter(Boolean));
+  emails.forEach(e => known.has(e.toLowerCase()) ? selectedMemberEmails.add(e.toLowerCase()) : recipientsTo.addValue({ email: e, name: "" }));
+  renderMembersList(); updateRecipientCount();
+}
+
 /* ── Test send ─────────────────────────────────────────── */
 async function sendTest() {
   const to = document.getElementById("testEmail").value.trim();
@@ -2431,6 +2346,9 @@ document.getElementById("composeModal").addEventListener("click", e => { if (e.t
 document.getElementById("composeModal").addEventListener("input", () => { composeSaved = false; });
 document.getElementById("composeModal").addEventListener("change", () => { composeSaved = false; });
 document.getElementById("testSendBtn").addEventListener("click", sendTest);
+document.getElementById("resendAll").addEventListener("change", e => {
+  if (resendRecipients) setComposeRecipients(e.target.checked ? resendRecipients.all : resendRecipients.one);
+});
 document.getElementById("attachFileBtn").addEventListener("click", () => document.getElementById("attachFilePicker").click());
 document.getElementById("attachFilePicker").addEventListener("change", e => { addLocalFiles(e.target.files); e.target.value = ""; });
 document.getElementById("attachDriveBtn").addEventListener("click", addDriveFile);

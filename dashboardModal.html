@@ -179,7 +179,7 @@ async function load(){
     });
     const seen = {}, campaigns = [];
     TRACK.forEach(r => { const b = r['Batch Key']; if (seen[b]) return; seen[b] = 1;
-      campaigns.push({ b, title: String(r['Subject'] || '') || b, subject: String(r['Subject'] || ''), template: String(r['Template'] || ''),
+      campaigns.push({ b, title: (String(r['Subject'] || '') || b) + (r['Resend Of'] ? ' (resend)' : ''), subject: String(r['Subject'] || ''), template: String(r['Template'] || ''),
                        attachments: lines(r['Attachments']).length, sent: ms(r['Date Sent']) }); });
     campaigns.sort((a, b) => b.sent - a.sent);
     D = { emails, campaigns, generated: Date.now(), hasWebApp: true };
