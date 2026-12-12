@@ -66,9 +66,9 @@
   }
   .class-stat-pill .pill-badge {
     height: 64px; border-radius: 8px; background: #f4f7fa;
-    display: flex; align-items: center; justify-content: center; padding: 8px 12px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px;
   }
-  .class-stat-pill .pill-badge img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .class-stat-pill .pill-badge img { min-width: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
   .class-stat-pill .pill-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .class-stat-pill .pill-label { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .class-stat-pill .count { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--signal); line-height: 1; }
@@ -612,7 +612,7 @@ select.form-input option{background:var(--ocean-mid);color:var(--foam)}
   <!-- Class Events Scheduled Row -->
   <div class="class-events-section">
     <div class="class-events-header">
-      <i data-lucide="shield" size="14"></i> Class Events Scheduled
+      <i data-lucide="shield" size="14"></i> Series Events Scheduled
     </div>
     <div class="class-pill-list" id="classEventsPills">
       <span style="color: var(--foam-dim); font-size: 12px;">Loading class events…</span>
@@ -1192,38 +1192,48 @@ function renderStats() {
   }
 }
 
+// One card per series with events in the selected season. Open series (blank AllowedClasses)
+// show the series insignia; class-restricted series show their class insignia.
+function seriesInsignia(sr) {
+  const allowed = gv(sr, "AllowedClasses").split(",").map(x => x.trim()).filter(Boolean);
+  if (allowed.length) return allowed.map(classInsignia).join("");
+  const url = EventFilters._imgUrl(gv(sr, "Insignia")) || "images/classes/smmc-logo.png";
+  return `<img src="${url}" alt="${gv(sr, "SeriesName")}">`;
+}
+
 function renderClassEventsPills() {
   const classEventsContainer = document.getElementById("classEventsPills");
-  const seasonRows = eventData.filter(e => e.Class !== "M" && String(e.Season).startsWith(String(selectedSeason)));
-  
-  const classCounts = {};
+  const seasonRows = eventData.filter(e => e.Class !== "M" && e.SeriesID && String(e.Season).startsWith(String(selectedSeason)));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+
+  const bySeries = {};
   seasonRows.forEach(e => {
-    if (e.Class) classCounts[e.Class] = (classCounts[e.Class] || 0) + 1;
+    const sid = String(e.SeriesID).trim().toLowerCase();
+    const b = bySeries[sid] || (bySeries[sid] = { count: 0, next: null });
+    b.count++;
+    const d = parseLocalDate(e.Date);
+    if (d && d >= today && (!b.next || d < b.next)) b.next = d;
   });
 
-  if (Object.keys(classCounts).length === 0) {
-    classEventsContainer.innerHTML = `<span style="color:var(--foam-dim); font-size:12px;">No class events scheduled for this season.</span>`;
+  const cards = seriesList
+    .filter(sr => bySeries[gv(sr, "ID").toLowerCase()])
+    .map(sr => ({ sr, id: gv(sr, "ID"), name: gv(sr, "SeriesName") || gv(sr, "ID"), ...bySeries[gv(sr, "ID").toLowerCase()] }))
+    .sort((a, b) => (a.next || Infinity) - (b.next || Infinity) || b.count - a.count);
+
+  if (!cards.length) {
+    classEventsContainer.innerHTML = `<span style="color:var(--foam-dim); font-size:12px;">No series events scheduled for this season.</span>`;
     return;
   }
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const nextDate = {};
-  seasonRows.forEach(e => {
-    const d = parseLocalDate(e.Date);
-    if (e.Class && d && d >= today && (!nextDate[e.Class] || d < nextDate[e.Class])) nextDate[e.Class] = d;
-  });
-
-  classEventsContainer.innerHTML = Object.entries(classCounts)
-    .sort(([,a],[,b]) => b - a)
-    .map(([className, count]) => `
-    <button type="button" class="class-stat-pill" onclick="openClassCalendarModal('${className}')" title="${className} — ${count} events">
-      <span class="pill-badge">${classInsignia(className)}</span>
+  classEventsContainer.innerHTML = cards.map(c => `
+    <button type="button" class="class-stat-pill" onclick="openClassCalendarModal('${c.id}')" title="${c.name} — ${c.count} events">
+      <span class="pill-badge">${seriesInsignia(c.sr)}</span>
       <span class="pill-row">
-        <span class="pill-label">${className}</span>
-        <span class="count">${count}</span>
+        <span class="pill-label">${c.name}</span>
+        <span class="count">${c.count}</span>
       </span>
-      <span class="pill-next">${nextDate[className]
-        ? "Next: " + nextDate[className].toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
+      <span class="pill-next">${c.next
+        ? "Next: " + c.next.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
         : "No upcoming events"}</span>
     </button>
   `).join("");
@@ -1240,15 +1250,14 @@ function isCalendarSynced(e) {
 /* =========================================================
    CLASS MODAL & SEASON FILTER CONTROL
    ========================================================= */
-let modalCurrentClass = "";
+let modalCurrentClass = "", modalCurrentName = "";
 let modalSeasonIndex = 0;
 let modalSeasonsList = [];
 
-function openClassCalendarModal(className) {
-  modalCurrentClass = className;
-  selectedClass = className;
-  renderClassPills();
-  renderTable();
+function openClassCalendarModal(seriesId) {
+  modalCurrentClass = seriesId;
+  const sr = seriesList.find(r => gv(r, "ID") === seriesId);
+  const seriesName = modalCurrentName = sr ? (gv(sr, "SeriesName") || seriesId) : seriesId;
 
   const seasonSelectElem = document.getElementById("seasonSelect");
   if (seasonSelectElem && seasonSelectElem.options.length > 0) {
@@ -1265,7 +1274,7 @@ function openClassCalendarModal(className) {
   const defaultIdx = modalSeasonsList.findIndex(s => String(s).startsWith(String(targetDefault)));
   modalSeasonIndex = defaultIdx !== -1 ? defaultIdx : 0;
 
-  document.getElementById("calendarModalTitle").textContent = `${className} — Class Events`;
+  document.getElementById("calendarModalTitle").textContent = `${seriesName} — Series Events`;
   document.getElementById("calendarModal").classList.add("active");
 
   renderModalSeasonView();
@@ -1290,14 +1299,14 @@ function renderModalSeasonView() {
   if (nextBtn) nextBtn.style.visibility = modalSeasonIndex < modalSeasonsList.length - 1 ? "visible" : "hidden";
 
   const classEvs = eventData.filter(e => 
-    e.Class === modalCurrentClass && 
+    String(e.SeriesID || "").toLowerCase() === String(modalCurrentClass).toLowerCase() && 
     String(e.Season).startsWith(String(currentSeason))
   );
 
   const body = document.getElementById("calendarModalBody");
   body.innerHTML = `
     <div style="margin-bottom:12px; color:var(--foam-dim); font-size:12px;">
-      Showing scheduled events for <strong>${modalCurrentClass}</strong> in season <strong>${currentSeason}</strong>:
+      Showing scheduled events for <strong>${modalCurrentName}</strong> in season <strong>${currentSeason}</strong>:
     </div>
     <div class="admin-table-wrap" style="max-height: 380px; overflow-y: auto;">
       <table class="admin-table">
@@ -1317,7 +1326,7 @@ function renderModalSeasonView() {
               <td>${e.Competition || e["Event Type"] || e["Regatta Type"] || "—"}</td>
               <td>${formatTime(e.Start)} – ${formatTime(e.Finish)}</td>
             </tr>
-          `).join('') : `<tr><td colspan="4" style="text-align:center;color:var(--foam-dim);">No events scheduled for ${modalCurrentClass} in season ${currentSeason}.</td></tr>`}
+          `).join('') : `<tr><td colspan="4" style="text-align:center;color:var(--foam-dim);">No events scheduled for ${modalCurrentName} in season ${currentSeason}.</td></tr>`}
         </tbody>
       </table>
     </div>
