@@ -213,6 +213,23 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
     border: solid #04121c; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .cm-txt { font-size: 12px; color: var(--foam); line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Toolbar, card and committee table alignment */
+.panel-toolbar .search-wrap, .panel-toolbar .mm-select, .panel-toolbar .btn { height: 38px; }
+.panel-toolbar .mm-select, .panel-toolbar .btn { padding-top: 0; padding-bottom: 0; }
+@media (max-width: 860px) {
+    .panel-toolbar .search-wrap, .panel-toolbar .mm-select, .panel-toolbar .btn { height: 44px; }
+}
+.bulk-comm-card .btn { align-self: flex-start; margin-top: auto; }
+#rolesTable th, #rolesTable td, #committeeTable th, #committeeTable td { padding: 10px 8px; vertical-align: middle; }
+#rolesTable tr > :first-child, #committeeTable tr > :first-child { padding-left: 24px; }
+#rolesTable tr > :last-child, #committeeTable tr > :last-child { padding-right: 24px; text-align: right; }
+#rolesTable tbody tr:last-child td, #committeeTable tbody tr:last-child td { border-bottom: none; }
+#rolesTable th:nth-child(4), #rolesTable th:nth-child(5),
+#committeeTable th:nth-child(4), #committeeTable th:nth-child(5) { text-align: center; }
+.panel > .fn-message.visible { padding: 0 24px 12px; }
+/* narrow screens: scroll the committee tables instead of squashing them */
+@media (max-width: 860px) { #rolesTable { min-width: 640px; } #committeeTable { min-width: 920px; } #rolesTable td:first-child { white-space: nowrap; } }
 </style>
 </head>
 <body>
@@ -255,11 +272,9 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
     </div>
 
     <!-- MEMBER ACTIONS -->
-    <div class="section-head" id="member-actions" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <div>
-            <h2>Member Actions</h2>
-            <p>Search, filter, and act on members — payments, update requests, and status changes.</p>
-        </div>
+    <div class="section-head" id="member-actions">
+        <h2>Member Actions</h2>
+        <p>Search, filter, and act on members — payments, update requests, and status changes.</p>
     </div>
 
     <div class="panel">
@@ -309,7 +324,7 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
                         onkeydown="handleQueryKeyDown(event)"
                     >
                 </div>
-                <button class="btn" style="flex-shrink:0;" onclick="runMemberQuery()">Run Query</button>
+                <button class="btn btn-primary" style="flex-shrink:0;" onclick="runMemberQuery()">Run Query</button>
             </div>
 
 
@@ -339,13 +354,13 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
         <div class="glass bulk-comm-card">
             <div class="bc-title">Request Members Update</div>
             <div class="bc-desc">Emails every active member a link to review and update their personal &amp; boat details.</div>
-            <button type="button" class="btn" onclick="sendBulkAction('requestAllUpdates', this)">Send to All Active Members</button>
+            <button type="button" class="btn btn-ghost" onclick="sendBulkAction('requestAllUpdates', this)">Send to All Active Members</button>
             <div class="fn-message" id="msg-requestAllUpdates"></div>
         </div>
         <div class="glass bulk-comm-card">
             <div class="bc-title">Send Membership Renewal Emails</div>
             <div class="bc-desc">Emails every active member their renewal fee and bank details, plus the update link.</div>
-            <button type="button" class="btn" onclick="sendBulkAction('sendRenewals', this)">Send to All Active Members</button>
+            <button type="button" class="btn btn-ghost" onclick="sendBulkAction('sendRenewals', this)">Send to All Active Members</button>
             <div class="fn-message" id="msg-sendRenewals"></div>
         </div>
     </div>
@@ -400,7 +415,7 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
             <div class="modal-header-actions">
                 <button type="button" class="btn btn-ghost" onclick="handleModalAction('requestUpdate')"><i class="inline-icon" data-lucide="mail-plus"></i> Request Update</button>
                 <button type="button" class="btn btn-ghost" onclick="handleModalAction('markPaid')"><i class="inline-icon" data-lucide="dollar-sign"></i> Mark Paid</button>
-                <button type="button" class="btn" id="saveMemberBtn" onclick="saveMemberDetails()" style="display: none;"><i class="inline-icon" data-lucide="save"></i> Save Changes</button>
+                <button type="button" class="btn btn-primary" id="saveMemberBtn" onclick="saveMemberDetails()" style="display: none;"><i class="inline-icon" data-lucide="save"></i> Save Changes</button>
                 <button type="button" class="modal-close" onclick="closeMemberModal()" title="Close">
                     <i class="inline-icon" data-lucide="x"></i>
                 </button>
@@ -676,8 +691,8 @@ function renderMemberDirectory(members, isQuery = false) {
                 <span class="badge ${membershipClass}">${escapeHtml(m.membershipType || '—')}</span>
                 <span class="badge ${isPaid ? 'badge-full' : 'badge-expired'}">${isPaid ? 'Paid' : 'Unpaid'}</span>
                 <span class="badge ${isActive ? 'badge-full' : 'badge-default'}">${isActive ? 'Active' : 'Inactive'}</span>
-                <span class="badge ${parseBoolLike(m.whatsapp) ? 'badge-whatsapp' : 'badge-default'}">${parseBoolLike(m.whatsapp) ? 'WhatsApp' : ''}</span>
-                <span ${getMemberClassList(m.name).map(c => `<span class="class-pill" title="${escapeHtml(c)}"><img src="${escapeHtml(EventFilters.classImage(c))}" alt="${escapeHtml(c)}"></span>`).join('')}</span>
+                ${parseBoolLike(m.whatsapp) ? '<span class="badge badge-whatsapp">WhatsApp</span>' : ''}
+                <span class="row-actions">${getMemberClassList(m.name).map(c => `<span class="class-pill" title="${escapeHtml(c)}"><img src="${escapeHtml(EventFilters.classImage(c))}" alt="${escapeHtml(c)}"></span>`).join('')}</span>
             </div>
             <div class="m-right">
                 <div class="row-actions">
