@@ -130,6 +130,40 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
 /* ── Member List Picker ── */
 .filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .filter-grid select{font-size:11px;padding:6px 20px 6px 10px;}
+/* Compose Email modal */
+.compose-modal{max-width:1280px;max-height:94vh;padding:22px 24px;}
+.compose-modal .modal-header h3,.analytics-head h3{display:flex;align-items:center;gap:8px;}
+.compose-modal .modal-header h3 svg{width:18px;height:18px;color:var(--glow);}
+.icon-btn svg{width:14px;height:14px;}
+.btn.icon-btn{display:inline-flex;align-items:center;gap:6px;}
+.check-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--foam);cursor:pointer;}
+.check-row input{accent-color:var(--glow);width:15px;height:15px;}
+.attach-drop{border:1px dashed var(--glass-border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,background .15s;}
+.attach-drop.over{border-color:var(--glow);background:rgba(94,234,212,.06);}
+.attach-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.attach-row input[type=text],.attach-row input[type=email]{flex:1;min-width:180px;}
+.attach-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.attach-list li{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--glass-border);border-radius:8px;background:rgba(255,255,255,.04);font-size:12px;}
+.attach-list li svg{width:14px;height:14px;color:var(--glow);flex:0 0 auto;}
+.attach-list .a-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foam);}
+.attach-list .a-size{color:var(--foam-dim);font-family:var(--font-data);font-size:10px;}
+.attach-list button{background:none;border:none;color:var(--foam-dim);cursor:pointer;padding:0;display:flex;}
+.attach-list button:hover{color:var(--signal);}
+.attach-meter{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;}
+.attach-meter div{height:100%;width:0;background:var(--glow);transition:width .2s;}
+.attach-meter.over div{background:var(--signal);}
+.attach-meter-label{display:flex;justify-content:space-between;font-size:10px;color:var(--foam-dim);font-family:var(--font-data);}
+.notes-picker{display:flex;flex-direction:column;gap:8px;}
+.note-item{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-bottom:1px solid var(--glass-border);cursor:pointer;font-size:12px;}
+.note-item:hover{background:var(--glass-fill-hi);}
+.note-item input{accent-color:var(--glow);margin-top:2px;}
+.note-item .n-meta{color:var(--foam-dim);font-size:11px;}
+.confirm-modal{max-width:460px;}
+.confirm-modal dl{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:0;font-size:13px;}
+.confirm-modal dt{color:var(--foam-dim);font-family:var(--font-data);font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding-top:2px;}
+.confirm-modal dd{margin:0;color:var(--foam);word-break:break-word;}
+.analytics-frame{max-width:1280px;height:92vh;max-height:92vh;padding:0;overflow:hidden;}
+.analytics-frame iframe{width:100%;height:100%;border:0;display:block;}
 .member-list-scroll{max-height:280px;overflow-y:auto;border:1px solid var(--glass-border);border-radius:8px;background:rgba(0,0,0,0.15);}
 .member-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--glass-border);cursor:pointer;transition:background .15s;}
 .member-row:hover{background:rgba(255,255,255,0.04);}
@@ -211,7 +245,11 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
           <h1>Email Management</h1>
           <p style="color:var(--foam-dim);font-size:13px;">Manage effectiveness of emails, monitoring receipt, opening and responses.</p>
       </div>
-      <a href="admin.html" class="btn btn-ghost">Back to Dashboard</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary icon-btn" id="openComposeBtn"><i data-lucide="mail-plus"></i> Compose Email</button>
+        <button class="btn btn-ghost icon-btn" id="openAnalyticsBtn"><i data-lucide="bar-chart-3"></i> Analytics Dashboard</button>
+        <a href="admin.html" class="btn btn-ghost">Back to Dashboard</a>
+      </div>
   </div>
 <!-- ══════════════════════════════════════════════════════
      SECTION 1 — DASHBOARD
@@ -319,32 +357,37 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
 </div>
 
 <!-- ══════════════════════════════════════════════════════
-     SECTION 3 — COMPOSE EMAIL (Grid Layout)
+     COMPOSE EMAIL MODAL (opened from the header "Compose Email" button or a draft's Load)
      ══════════════════════════════════════════════════════ -->
-<div class="section-head" id="compose-email">
-  <h2>Compose Email</h2>
-  <p>Draft your message, select filtered recipients, and send your campaign.</p>
-</div>
-<div class="panel">
-  <div class="panel-header">
-    <div class="panel-title-left"><span class="dot"></span><h3>New Email</h3></div>
-    <button class="btn btn-ghost" id="resetComposeBtn" style="padding:5px 12px;font-size:11px;">Reset</button>
-  </div>
-  <div class="tab-content active" style="background:none; border:none; padding:16px;">
+<div class="modal-overlay" id="composeModal">
+  <div class="modal compose-modal">
+    <div class="modal-header">
+      <div>
+        <h3><i data-lucide="mail-plus"></i> <span id="composeTitle">Compose Email</span></h3>
+        <div id="resendBanner" style="display:none;margin-top:6px;font-size:12px;color:var(--foam-dim);gap:14px;align-items:center;flex-wrap:wrap;">
+          <span>Resend of <b id="resendOfLabel" style="color:var(--foam);"></b></span>
+          <label class="check-row" id="resendAllWrap"><input type="checkbox" id="resendAll"> All original recipients (<span id="resendAllN">0</span>)</label>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-ghost icon-btn" id="resetComposeBtn" style="padding:5px 12px;font-size:11px;"><i data-lucide="rotate-ccw"></i> Reset</button>
+        <button class="modal-close" id="composeClose" title="Close"><i data-lucide="x"></i></button>
+      </div>
+    </div>
 
     <div class="compose-grid">
-      <!-- ── Left Column: Message ── -->
+      <!-- ── Left Column: Message & Attachments ── -->
       <div class="compose-col">
         <div class="compose-card">
-          <h2 class="compose-card-title"><span class="step-badge">1</span> Message body</h2>
-          
+          <h2 class="compose-card-title"><span class="step-badge">1</span> Message</h2>
+
           <div class="form-group">
             <label class="compose-lbl">Template</label>
             <div style="display:flex; gap:10px;">
               <select class="glass-select" id="composeTemplate" style="flex:1;">
                 <option value="">— Select Template —</option>
               </select>
-              <button class="btn btn-ghost" onclick="document.getElementById('template-management').scrollIntoView({behavior:'smooth'}); setTimeout(()=>document.getElementById('newTemplateBtn').click(), 400);" style="padding:4px 12px;font-size:11px;">+ New</button>
+              <button class="btn btn-ghost" onclick="document.getElementById('newTemplateBtn').click()" style="padding:4px 12px;font-size:11px;">+ New</button>
             </div>
             <div style="font-size:11px;color:var(--foam-dim);margin-top:2px;">Applies default subject, body, and specific recipients.</div>
           </div>
@@ -367,6 +410,8 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
               <input type="text" id="emailSubject" placeholder="Email subject…">
             </div>
           </div>
+
+          <label class="check-row"><input type="checkbox" id="replyExpected" checked> Reply expected <span style="color:var(--foam-dim);">(untick for notices, so they don't count as unanswered)</span></label>
 
           <div class="form-group" style="margin-top:4px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:4px;">
@@ -393,7 +438,7 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
                 <select id="sigSelect" class="glass-select" style="flex:1;">
                   <option value="">— No Signature —</option>
                 </select>
-                <button class="btn btn-ghost" onclick="document.getElementById('template-management').scrollIntoView({behavior:'smooth'}); setTimeout(()=>document.getElementById('newSigBtn').click(), 400);" style="padding:4px 12px;font-size:11px;">+ New</button>
+                <button class="btn btn-ghost" onclick="document.getElementById('newSigBtn').click()" style="padding:4px 12px;font-size:11px;">+ New</button>
               </div>
             </div>
           </div>
@@ -402,29 +447,41 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
             <div id="sigPreviewContent" style="background:rgba(255,255,255,0.04);border:1px dashed rgba(255,255,255,0.15);border-radius:8px;padding:10px;font-size:12px;color:var(--foam);"></div>
           </div>
 
-          <div class="form-row" style="margin-top:6px;">
-            <div class="form-group">
-              <label class="compose-lbl">Schedule Send</label>
-              <select id="scheduleType" class="glass-select">
-                <option value="now">Send Now</option>
-                <option value="scheduled">Schedule for…</option>
-              </select>
+        </div>
+
+        <div class="compose-card" id="attachCard">
+          <h2 class="compose-card-title"><span class="step-badge">2</span> Attachments</h2>
+          <div class="attach-drop" id="attachDrop">
+            <div class="attach-row">
+              <button class="btn btn-ghost icon-btn" id="attachFileBtn" style="font-size:12px;"><i data-lucide="paperclip"></i> Upload files</button>
+              <button class="btn btn-ghost icon-btn" id="attachNotesBtn" style="font-size:12px;"><i data-lucide="notebook-pen"></i> Notes</button>
+              <span style="font-size:11px;color:var(--foam-dim);">or drop files here</span>
+              <input type="file" id="attachFilePicker" multiple hidden>
             </div>
-            <div class="form-group" id="scheduleDateRow" style="display:none;">
-              <label class="compose-lbl">Send Date / Time</label>
-              <input type="datetime-local" id="scheduleDateTime" style="color-scheme:dark;">
+            <div class="attach-row form-group" style="flex-direction:row;">
+              <input type="text" id="attachDriveLink" placeholder="Paste a Google Drive link or file ID">
+              <button class="btn btn-ghost icon-btn" id="attachDriveBtn" style="font-size:12px;"><i data-lucide="hard-drive"></i> Add</button>
             </div>
           </div>
-
+          <div class="notes-picker" id="notesPicker" style="display:none;">
+            <div class="search-wrap" style="margin:0;">
+              <i class="nav-icon search-icon" data-lucide="search" style="width:14px;height:14px;"></i>
+              <input class="search-input" id="notesSearch" placeholder="Search notes by topic, sub topic or date…" style="padding:5px 10px 5px 30px;font-size:12px;">
+            </div>
+            <div class="member-list-scroll" id="notesList"><div class="list-empty"><span class="spinner"></span> Loading notes…</div></div>
+            <div style="font-size:11px;color:var(--foam-dim);">Each ticked note is sent as a PDF with its actions.</div>
+          </div>
+          <ul class="attach-list" id="attachList"></ul>
+          <div class="attach-meter" id="attachMeter"><div id="attachMeterBar"></div></div>
+          <div class="attach-meter-label"><span id="attachMeterText">No attachments</span><span>Limit 20 MB total</span></div>
         </div>
       </div>
 
       <!-- ── Right Column: Recipients & Send ── -->
       <div class="compose-col compose-col-right">
-        
         <div class="compose-card" style="padding:16px 20px;">
-          <h2 class="compose-card-title"><span class="step-badge">2</span> Recipients</h2>
-          
+          <h2 class="compose-card-title"><span class="step-badge">3</span> Recipients</h2>
+
           <div class="compose-tabs">
             <button class="compose-tab active" data-tab="tab-members">Members List</button>
             <button class="compose-tab" data-tab="tab-extra">Custom To / CC / BCC</button>
@@ -503,26 +560,65 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
         </div>
 
         <div class="compose-card">
-          <h2 class="compose-card-title"><span class="step-badge">3</span> Send</h2>
-          <button class="btn btn-ghost" id="togglePreviewBtn" style="justify-content:center; width:100%; border-color:var(--glass-border);">Update & Review Preview</button>
-          
+          <h2 class="compose-card-title"><span class="step-badge">4</span> Send</h2>
+          <button class="btn btn-ghost icon-btn" id="togglePreviewBtn" style="justify-content:center; width:100%; border-color:var(--glass-border);"><i data-lucide="eye"></i> Update & Review Preview</button>
           <div id="emailPreview" class="email-preview" style="display:none; margin-top:4px;"></div>
 
+          <div class="form-group">
+            <label class="compose-lbl">Send a test to</label>
+            <div class="attach-row">
+              <input type="email" id="testEmail" placeholder="you@example.com">
+              <button class="btn btn-ghost icon-btn" id="testSendBtn" style="font-size:12px;"><i data-lucide="flask-conical"></i> Send test</button>
+            </div>
+            <div style="font-size:11px;color:var(--foam-dim);margin-top:4px;">Uses the first selected member for variables. Not tracked.</div>
+          </div>
+
+          <div class="form-row" >
+            <div class="form-group">
+              <label class="compose-lbl">Schedule Send</label>
+              <select id="scheduleType" class="glass-select">
+                <option value="now">Send Now</option>
+                <option value="scheduled">Schedule for…</option>
+              </select>
+            </div>
+            <div class="form-group" id="scheduleDateRow" style="display:none;">
+              <label class="compose-lbl">Send Date / Time</label>
+              <input type="datetime-local" id="scheduleDateTime" style="color-scheme:dark;">
+            </div>
+          </div>
+
+
           <div style="display:flex; gap:10px; margin-top:8px;">
-            <button class="btn btn-ghost" id="saveDraftBtn" style="flex:1;">
-              <i data-lucide="file-text" style="width:13px;height:13px;margin-right:4px;"></i> Save Draft
+            <button class="btn btn-ghost icon-btn" id="saveDraftBtn" style="flex:1;justify-content:center;">
+              <i data-lucide="file-text"></i> Save Draft
             </button>
-            <button class="btn btn-primary" id="sendEmailBtn" style="flex:1.5; background:linear-gradient(135deg,rgba(94,234,212,.25),rgba(94,234,212,.12)); border-color:rgba(94,234,212,.4);">
-              <i data-lucide="send" style="width:13px;height:13px;margin-right:4px;"></i> Send Campaign
+            <button class="btn btn-primary icon-btn" id="sendEmailBtn" style="flex:1.5;justify-content:center;">
+              <i data-lucide="send"></i> Send Campaign
             </button>
           </div>
           <span class="status-msg" id="sendStatus" style="text-align:center; margin-top:4px;"></span>
         </div>
-
       </div>
     </div>
-  </div><!-- /tab-content compose -->
-</div><!-- /panel compose -->
+  </div>
+</div>
+
+<!-- Confirm dialog (send / schedule / discard) -->
+<div class="modal-overlay" id="confirmModal" style="z-index:1100;">
+  <div class="modal confirm-modal">
+    <div class="modal-header"><h3 id="confirmTitle">Confirm</h3></div>
+    <div id="confirmBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="confirmNo">Cancel</button>
+      <button class="btn btn-primary icon-btn" id="confirmYes">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Analytics Dashboard modal -->
+<div class="modal-overlay" id="analyticsModal">
+  <div class="modal analytics-frame"><iframe id="analyticsFrame" title="Analytics Dashboard"></iframe></div>
+</div>
 
 <!-- ══════════════════════════════════════════════════════
      SECTION 4 — TEMPLATE MANAGEMENT
@@ -621,33 +717,6 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
   </div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════
-     SENT DETAILS & RESEND MODAL
-     ══════════════════════════════════════════════════════ -->
-<div class="modal-overlay" id="sentDetailsModal">
-  <div class="modal large-modal">
-    <div class="modal-header">
-      <h3 id="sentModalTitle">Sent Email Details</h3>
-      <button class="modal-close" id="sentModalClose">✕</button>
-    </div>
-    <div class="detail-grid">
-      <div class="detail-item"><span class="detail-label">Subject</span><span class="detail-value" id="sDetailSubject"></span></div>
-      <div class="detail-item"><span class="detail-label">Sent At</span><span class="detail-value" id="sDetailSentAt"></span></div>
-    </div>
-    <div class="detail-grid">
-      <div class="detail-item full"><span class="detail-label">Recipient</span><span class="detail-value" id="sDetailRecipient"></span></div>
-    </div>
-    <div class="detail-item full" style="margin-top:10px;">
-      <span class="detail-label">Email Body</span>
-      <div class="detail-value" id="sDetailBody" style="max-height:250px; overflow-y:auto; background:rgba(255,255,255,0.04); padding:12px; font-family:Arial,sans-serif; color:#111; border-radius:8px;"></div>
-    </div>
-    <div class="modal-footer">
-      <span class="modal-status" id="sentModalStatus"></span>
-      <button class="btn btn-ghost" id="sentModalCloseBtn">Close</button>
-      <button class="btn btn-primary" id="resendBtn">Resend Email</button>
-    </div>
-  </div>
-</div>
 
 <!-- ══════════════════════════════════════════════════════
      TEMPLATE MODAL
@@ -1162,8 +1231,6 @@ function fmtDateMMM(v) {
   return `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}, ${d.getFullYear()}`;
 }
 
-let activeResendRecord = null;
-let activeResendSentRec = null;
 
 function renderTracking(){
   const q=document.getElementById("trackSearch").value.trim().toLowerCase();
@@ -1203,142 +1270,15 @@ function renderTracking(){
       const r = trackRows.find(row => (row["Key"] || "") === key);
       if (!r) return;
 
-      // Display a Spinner in the Row status cell while loading
       const statusCell = tr.cells[2];
       const originalStatusHTML = statusCell.innerHTML;
       statusCell.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;display:inline-block;"></span>`;
-
-      try {
-        const sentRows = await eFetch("Sent");
-        const sentRec = sentRows.find(s => s["Sent ID"] === r["Batch Key"] || s["Sent ID"] === r["Key"] || s["Key"] === r["Batch Key"]) || sentRows[0];
-
-        openSentDetailsModal(r, sentRec);
-      } catch (e) {
-        showToast("Error loading sent details: " + e.message, "error");
-      } finally {
-        statusCell.innerHTML = originalStatusHTML;
-      }
+      try { await openResend(r); }
+      catch (e) { showToast("Error loading the original email: " + e.message, "error"); }
+      finally { statusCell.innerHTML = originalStatusHTML; }
     });
   });
 }
-
-function openSentDetailsModal(r, sentRec) {
-  activeResendRecord = r;
-  activeResendSentRec = sentRec;
-
-  document.getElementById("sDetailSubject").textContent = sentRec?.["Subject"] || r?.["Key"] || "—";
-  document.getElementById("sDetailSentAt").textContent = fmtDate(sentRec?.["Sent At"] || r?.["Date Sent"]);
-  document.getElementById("sDetailRecipient").textContent = `${r["Contact Name"] || "—"} (${r["Recipient Email"] || "—"})`;
-  document.getElementById("sDetailBody").innerHTML = sentRec?.["Body HTML"] || r?.["Body HTML"] || "<em style='color:#777;'>No body content found.</em>";
-
-  const msg = document.getElementById("sentModalStatus");
-  msg.textContent = ""; msg.className = "modal-status";
-
-  document.getElementById("sentDetailsModal").classList.add("open");
-}
-
-function closeSentDetailsModal() {
-  document.getElementById("sentDetailsModal").classList.remove("open");
-  activeResendRecord = null;
-  activeResendSentRec = null;
-}
-
-async function handleResend() {
-  if (!activeResendRecord) return;
-  const btn = document.getElementById("resendBtn");
-  const statusEl = document.getElementById("sentModalStatus");
-  btn.disabled = true;
-  btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;display:inline-block;"></span> Resending…`;
-
-  try {
-    const r = activeResendRecord;
-    const sentRec = activeResendSentRec;
-    const batchKey = r["Batch Key"] || uid();
-    const subject = sentRec?.["Subject"] || "Resend Email";
-    const bodyHtml = sentRec?.["Body"] || "";
-    const email = r["Recipient Email"];
-    const name = r["Contact Name"] || email;
-
-    if (!email) throw new Error("No recipient email address found.");
-
-    const recipientPayloads = [{
-      email: email,
-      name: name,
-      key: batchKey + "-" + uid(),
-      resolvedBody: bodyHtml
-    }];
-
-    // 1. Send via Gateway
-    const res = await gw({
-      action: "sendNow",
-      batchKey: batchKey,
-      subject: subject,
-      cc: sentRec?.["CC"] || "",
-      bcc: sentRec?.["BCC"] || "",
-      recipients: recipientPayloads
-    }, EMAIL_GATEWAY_URL);
-
-    const x = res.results?.[0] || {};
-    if (!x.ok) throw new Error(x.error || "Failed to send email");
-
-    // 2. Append Sent Record
-    const newSentRecord = {
-      "Sent ID": batchKey,
-      "Key": sentRec?.["Key"] || "RESEND",
-      "Subject": subject,
-      "To": email,
-      "CC": sentRec?.["CC"] || "",
-      "Sent At": new Date().toISOString(),
-      "Body": bodyHtml,
-      "Template ID": sentRec?.["Template ID"] || "",
-      "Recipient Count": 1
-    };
-    const sentOps = [{ op: "append", domain: TRACKING_DOMAIN, sheet: "Sent", rowData: newSentRecord }];
-
-    // 3. Update Tracking Record Status
-    const trackingUpdates = {
-      "Email Status": "Sent",
-      "Date Sent": new Date().toISOString(),
-      "Date Updated": new Date().toISOString(),
-      "Thread ID": x.threadId || "",
-      "Comments": "Resent successfully"
-    };
-    if (r["Key"]) sentOps.push({ op: "update", domain: TRACKING_DOMAIN, sheet: "Tracking", hexKey: r["Key"], updates: trackingUpdates });
-    await batchWrite(sentOps);                                  // Sent + Tracking in one request
-    if (r["Key"]) Object.assign(r, trackingUpdates);
-    renderTracking(); renderStats();
-
-    // 4. Refresh Dashboard, Tracking & Audit Log in the background
-    inBackground(gw({ action: "refreshDashboard", batchKey: batchKey, title: subject }, EMAIL_GATEWAY_URL)
-      .then(() => Promise.all([loadTracking(), loadDashboard()])));
-    if (typeof AuditLog !== "undefined" && AuditLog.load) AuditLog.load();
-
-    statusEl.textContent = "Email resent successfully!";
-    statusEl.className = "modal-status visible success";
-    showToast("Email resent successfully", "success");
-
-    // Close Modal on completion
-    setTimeout(() => {
-      closeSentDetailsModal();
-    }, 800);
-
-  } catch (e) {
-    statusEl.textContent = "Error: " + e.message;
-    statusEl.className = "modal-status visible error";
-    showToast("Resend failed: " + e.message, "error");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Resend Email";
-  }
-}
-
-// Wire up Sent Details Modal buttons
-document.getElementById("sentModalClose").addEventListener("click", closeSentDetailsModal);
-document.getElementById("sentModalCloseBtn").addEventListener("click", closeSentDetailsModal);
-document.getElementById("resendBtn").addEventListener("click", handleResend);
-document.getElementById("sentDetailsModal").addEventListener("click", e => {
-  if (e.target === e.currentTarget) closeSentDetailsModal();
-});
 
 /* ── Record modal ── */
 function openRecordModal(key, isBatch) {
@@ -1757,7 +1697,7 @@ function resolveVariables(html, member){
 }
 
 /* ── Sent sheet record ─────────────────────────────────── */
-async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList, ccList, schedTime){
+async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList, ccList, schedTime, extra={}){
   const sentRecord = {
     "Sent ID":      batchKey,
     "Key":          campaignKey,
@@ -1768,7 +1708,13 @@ async function recordSentEmail(batchKey, campaignKey, subject, bodyHtml, toList,
     "Sent At":      schedTime||new Date().toISOString(),
     "Body":         bodyHtml,
     "Template ID":  selectedTmplId||"",
-    "Recipient Count": toList.split(",").filter(Boolean).length
+    "Recipient Count": toList.split(",").filter(Boolean).length,
+    // kept so a resend can rebuild the email: body above is without signature when Signature ID is set
+    "Signature ID":   extra.signatureId||"",
+    "BCC":            extra.bcc||"",
+    "Attachments":    JSON.stringify(extra.attachments||[]),
+    "Reply Expected": extra.replyExpected?"Yes":"No",
+    "Resend Of":      extra.resendOf||""
   };
   await appendSheet(TRACKING_DOMAIN,"Sent",sentRecord);
   return batchKey;
@@ -1795,7 +1741,8 @@ async function saveDraft(){
       "To":           toList,
       "CC":           ccList,
       "BCC":          bccList,
-      "Body":         quillBody.root.innerHTML,
+      "Body":         JSON.stringify({ html: quillBody.root.innerHTML, attachments: await stashAttachments(),
+                                   replyExpected: document.getElementById("replyExpected").checked, resendOf }),
       "Template ID":  selectedTmplId||"",
       "Signature ID": document.getElementById("sigSelect").value,
       "Scheduled":    document.getElementById("scheduleType").value==="scheduled"?document.getElementById("scheduleDateTime").value:"",
@@ -1808,6 +1755,7 @@ async function saveDraft(){
       await appendSheet(TRACKING_DOMAIN,"Drafts",draftRecord);
       currentDraftId=draftId;
     }
+    composeSaved = true;
     showToast("Draft saved","success");
     loadDrafts();
   }catch(e){
@@ -1875,7 +1823,12 @@ function openDraft(id) {
   // template / body / signature
   selectedTmplId = d["Template ID"] || null;
   document.getElementById("composeTemplate").value = selectedTmplId || "";
-  quillBody.root.innerHTML = d["Body"] || "";
+  const body = parseDraftBody(d["Body"]);
+  quillBody.root.innerHTML = body.html;
+  document.getElementById("replyExpected").checked = body.replyExpected !== false;
+  attachments = (body.attachments?.items || []).map(f => ({ kind: "drive", id: f.id, name: f.name, size: f.size || 0 }));
+  renderAttachments();
+  if (body.resendOf) showResendBanner(body.resendOf, null);
   document.getElementById("sigSelect").value = d["Signature ID"] || "";
   updateSigPreview();
 
@@ -1894,7 +1847,7 @@ function openDraft(id) {
   String(d["BCC"] || "").split(",").map(e => e.trim()).filter(Boolean).forEach(e => recipientsBCC.addValue({ email: e, name: "" }));
   renderMembersList(); updateRecipientCount();
 
-  document.getElementById("compose-email").scrollIntoView({ behavior: "smooth" });
+  openCompose();
   showToast("Draft loaded", "success");
 }
 
@@ -1950,6 +1903,18 @@ async function sendEmail(){
 
     const isScheduled=document.getElementById("scheduleType").value==="scheduled";
     const schedTime=isScheduled?document.getElementById("scheduleDateTime").value:null;
+    if(isScheduled&&!schedTime){s.textContent="Choose a send date and time.";s.className="status-msg visible error";return;}
+    const replyExpected=document.getElementById("replyExpected").checked;
+    const ccN=recipientsCC.values.length, bccN=recipientsBCC.values.length;
+    const ok=await askConfirm(isScheduled?"Schedule this email?":"Send this email now?",`<dl>
+      <dt>Subject</dt><dd>${escapeHtml(subject)}</dd>
+      <dt>Recipients</dt><dd>${allTo.length}${ccN?` · Cc ${ccN}`:""}${bccN?` · Bcc ${bccN}`:""}</dd>
+      <dt>Attachments</dt><dd>${attachments.length?attachments.map(a=>escapeHtml(a.name)).join("<br>"):"None"}</dd>
+      <dt>Reply expected</dt><dd>${replyExpected?"Yes":"No"}</dd>
+      ${isScheduled?`<dt>Send at</dt><dd>${escapeHtml(new Date(schedTime).toLocaleString())}</dd>`:""}</dl>`,
+      isScheduled?"Schedule":"Send now");
+    if(!ok) return;
+    const att=await stashAttachments();     // uploads/Notes filed in Drive so Sent can keep their IDs for a resend
     const batchKey=uid();
     const campaignKey=t?.["Name"]||"MANUAL-"+Date.now();
     const ccList=recipientsCC.values.map(v=>v.email).join(", ");
@@ -1959,22 +1924,26 @@ async function sendEmail(){
 
     const recipientPayloads=allTo.map(email=>{
       const member=members.find(m=>getMemberEmail(m).toLowerCase()===email.toLowerCase());
-      return{email,name:member?getMemberName(member):email,key:batchKey+"-"+uid(),resolvedBody:resolveVariables(rawBody,member)+sigHtml};
+      return{email,name:member?getMemberName(member):email,role:member?getMemberType(member):"",key:batchKey+"-"+uid(),resolvedBody:resolveVariables(rawBody,member)+sigHtml};
     });
     const trackRow=(r,status,x={})=>({
       "Batch Key":batchKey,"Club":"","Contact Name":r.name,"Contact Role":"","Email Status":status,"Key":r.key,
       "Date Sent":x.dateSent||new Date().toISOString(),"Reminder Sent":"No","Comments":x.comments||"",
-      "Thread ID":x.threadId||"","Recipient Email":r.email,"Open Count":0});
+      "Thread ID":x.threadId||"","Recipient Email":r.email,"Open Count":0,"Reply Expected":replyExpected?"Yes":"No",
+      // campaign details for the Analytics Dashboard, which reads Tracking only
+      "Subject":subject,"Template":t?.["Name"]||"","Attachments":attachments.map(a=>a.name).join("\n"),
+      "Sent By":JSON.parse(localStorage.getItem("SMMC_USER")||"{}").email||"","CC":ccList,"BCC":bccList,"Resend Of":resendOf||"",
+      "Contact Role":r.role||""});
     
     let okSent = 0
     if(isScheduled){
       await gw({action:"createScheduledTrigger",draftId:batchKey,scheduledAt:new Date(schedTime).toISOString(),
         subject,to:allTo.join(", "),cc:ccList,bcc:bccList,body:rawBody+sigHtml,key:campaignKey,
-        templateId:selectedTmplId||"",recipients:recipientPayloads},EMAIL_GATEWAY_URL);
+        templateId:selectedTmplId||"",recipients:recipientPayloads,attachments:att,replyExpected,resendOf:resendOf||""},EMAIL_GATEWAY_URL);
       await batchWrite(recipientPayloads.map(r=>({op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,"Scheduled",{dateSent:new Date(schedTime).toISOString()})})));
       showToast(`Scheduled for ${new Date(schedTime).toLocaleString()}.`,"success");
     } else {
-      const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads},EMAIL_GATEWAY_URL);
+      const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads,attachments:{driveIds:att.driveIds}},EMAIL_GATEWAY_URL);
       if(!Array.isArray(res.results)) throw new Error("Email gateway returned no results (stale deployment?)");
       
       const by=Object.fromEntries(res.results.map(x=>[x.email,x]));
@@ -1983,7 +1952,8 @@ async function sendEmail(){
       if(!okN) throw new Error("No emails were sent: "+(res.results[0]?.error||"unknown error"));
       await batchWrite(recipientPayloads.map(r=>{ const x=by[r.email]||{};      // one request for all recipients
         return {op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,x.ok?"Sent":"Failed",{threadId:x.threadId,comments:x.ok?"":x.error})}; }));
-      await recordSentEmail(batchKey,campaignKey,subject,rawBody+sigHtml,allTo.join(", "),ccList,null);
+      await recordSentEmail(batchKey,campaignKey,subject,sig?rawBody:rawBody+sigHtml,allTo.join(", "),ccList,null,
+        {signatureId:sig?.["SignatureID"]||"",bcc:bccList,attachments:att.items,replyExpected,resendOf});
       if(okN<res.results.length) showToast(`${res.results.length-okN} email(s) failed, see Tracking`,"error");
     }
     const draftDone = currentDraftId ? deleteRow(TRACKING_DOMAIN,"Drafts",currentDraftId).catch(e=>console.warn("Draft cleanup failed:",e)) : null;
@@ -1994,14 +1964,14 @@ async function sendEmail(){
     inBackground(Promise.all([gw({action:"refreshDashboard",batchKey,title:subject},EMAIL_GATEWAY_URL), draftDone])
       .then(()=>Promise.all([loadTracking(),loadDashboard(),loadDrafts()])));
     AuditLog.load();
-    setTimeout(()=>{ resetCompose(); },900);
+    setTimeout(()=>{ resetCompose(); closeCompose(true); },900);
     s.className="status-msg"; s.textContent="";
 
   }catch(e){
     s.textContent="Error: "+e.message;s.className="status-msg visible error";
   }finally{
     btn.disabled=false;
-    btn.innerHTML=`<i data-lucide="send" style="width:13px;height:13px;margin-right:4px;display:inline-block;vertical-align:middle;"></i> Send Campaign`;
+    btn.innerHTML=`<i data-lucide="send"></i> Send Campaign`;
     if(window.lucide)lucide.createIcons();
   }
 }
@@ -2025,13 +1995,268 @@ function resetCompose(){
   document.getElementById("scheduleDateRow").style.display="none";
   document.getElementById("sigPreviewWrap").style.display="none";
   document.getElementById("sendStatus").textContent="";
+  document.getElementById("replyExpected").checked=true;
+  attachments=[]; renderAttachments();
+  resendOf=null; resendRecipients=null;
+  document.getElementById("resendBanner").style.display="none";
+  document.getElementById("resendAll").checked=false;
+  document.getElementById("composeTitle").textContent="Compose Email";
+  document.getElementById("attachDriveLink").value="";
+  document.getElementById("notesPicker").style.display="none";
+  composeSaved=true;
   quillBody.root.innerHTML="";
   
   const pv = document.getElementById("emailPreview");
   pv.style.display="none";
-  document.getElementById("togglePreviewBtn").textContent="Update & Review Preview";
-  
+  document.getElementById("togglePreviewBtn").innerHTML=`<i data-lucide="eye"></i> Update & Review Preview`;
+  if(window.lucide)lucide.createIcons();
   updateRecipientCount();
+}
+
+/* ================================================================
+   COMPOSE MODAL: open / close, confirm dialog, attachments, notes, test send
+   ================================================================ */
+let attachments = [];      // {kind:"file",name,size,mimeType,data} | {kind:"drive",id,name,size} | {kind:"note",noteId,name,html,size}
+let composeSaved = true;   // false once anything is edited; closing then asks to discard
+const MAX_ATTACH = 20 * 1024 * 1024;
+
+function openCompose() {
+  document.getElementById("composeModal").classList.add("open");
+  const me = JSON.parse(localStorage.getItem("SMMC_USER") || "{}").email || "";
+  const t = document.getElementById("testEmail"); if (!t.value) t.value = me;
+  if (window.lucide) lucide.createIcons();
+}
+async function closeCompose(force) {
+  if (!force && !composeSaved && composeHasContent()) {
+    if (!(await askConfirm("Discard changes?", "<p style=\"font-size:13px;color:var(--foam-dim);\">This email has not been sent or saved as a draft.</p>", "Discard"))) return;
+    resetCompose();
+  }
+  document.getElementById("composeModal").classList.remove("open");
+}
+function composeHasContent() {
+  return !!(document.getElementById("emailSubject").value.trim() || quillBody.getText().trim() || attachments.length ||
+            selectedMemberEmails.size || recipientsTo.values.length || recipientsCC.values.length || recipientsBCC.values.length);
+}
+
+function askConfirm(title, html, yesLabel) {
+  return new Promise(resolve => {
+    const m = document.getElementById("confirmModal");
+    document.getElementById("confirmTitle").textContent = title;
+    document.getElementById("confirmBody").innerHTML = html;
+    document.getElementById("confirmYes").textContent = yesLabel || "OK";
+    const done = v => { m.classList.remove("open"); resolve(v); };
+    document.getElementById("confirmYes").onclick = () => done(true);
+    document.getElementById("confirmNo").onclick = () => done(false);
+    m.onclick = e => { if (e.target === m) done(false); };
+    m.classList.add("open");
+  });
+}
+
+function parseDraftBody(v) {
+  try { const o = JSON.parse(v); if (o && typeof o === "object" && "html" in o) return o; } catch (_) {}
+  return { html: v || "", attachments: null, replyExpected: true };
+}
+
+/* ── Attachments ───────────────────────────────────────── */
+const fmtSize = b => !b ? "" : b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : (b / 1048576).toFixed(1) + " MB";
+function renderAttachments() {
+  const icon = { file: "file", drive: "hard-drive", note: "notebook-pen" };
+  document.getElementById("attachList").innerHTML = attachments.map((a, i) => `<li>
+      <i data-lucide="${icon[a.kind]}"></i><span class="a-name" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>
+      <span class="a-size">${fmtSize(a.size)}</span>
+      <button title="Remove" onclick="removeAttachment(${i})"><i data-lucide="x"></i></button></li>`).join("");
+  const total = attachments.reduce((t, a) => t + (a.size || 0), 0);
+  document.getElementById("attachMeterBar").style.width = Math.min(100, total / MAX_ATTACH * 100) + "%";
+  document.getElementById("attachMeter").classList.toggle("over", total > MAX_ATTACH);
+  document.getElementById("attachMeterText").textContent = attachments.length
+    ? `${attachments.length} attachment${attachments.length > 1 ? "s" : ""} · ${fmtSize(total) || "size checked on send"}` : "No attachments";
+  document.querySelectorAll("#notesList input[data-note]").forEach(cb => cb.checked = attachments.some(a => a.noteId === cb.dataset.note));
+  if (window.lucide) lucide.createIcons();
+}
+function removeAttachment(i) { attachments.splice(i, 1); composeSaved = false; renderAttachments(); }
+
+function addLocalFiles(files) {
+  [...files].forEach(f => {
+    const total = attachments.reduce((t, a) => t + (a.size || 0), 0);
+    if (total + f.size > MAX_ATTACH) { showToast(`${f.name} would take attachments over 20 MB`, "error"); return; }
+    const r = new FileReader();
+    r.onload = () => {
+      attachments.push({ kind: "file", name: f.name, size: f.size, mimeType: f.type || "application/octet-stream",
+                         data: String(r.result).split(",")[1] });
+      composeSaved = false; renderAttachments();
+    };
+    r.readAsDataURL(f);
+  });
+}
+async function addDriveFile() {
+  const inp = document.getElementById("attachDriveLink"), btn = document.getElementById("attachDriveBtn");
+  if (!inp.value.trim()) return;
+  btn.disabled = true;
+  try {
+    const { file } = await gw({ action: "resolveDriveFile", link: inp.value.trim() }, EMAIL_GATEWAY_URL);
+    if (attachments.some(a => a.id === file.id)) throw new Error("That file is already attached.");
+    attachments.push({ kind: "drive", id: file.id, name: file.name, size: file.size || 0 });
+    inp.value = ""; composeSaved = false; renderAttachments();
+  } catch (e) { showToast(e.message, "error"); }
+  finally { btn.disabled = false; }
+}
+
+/** What sendNow needs: uploads as base64, Drive files by ID, Notes as HTML (the gateway makes PDFs). */
+function attachSpec() {
+  return { files: attachments.filter(a => a.kind === "file").map(({ name, mimeType, data }) => ({ name, mimeType, data })),
+           driveIds: attachments.filter(a => a.kind === "drive").map(a => a.id),
+           notes: attachments.filter(a => a.kind === "note").map(a => ({ name: a.name, html: a.html })) };
+}
+/** Drafts and scheduled sends keep Drive IDs only: uploads and Notes are saved to Drive first. */
+async function stashAttachments() {
+  const spec = attachSpec();
+  if (spec.files.length || spec.notes.length) {
+    const r = await gw({ action: "stashAttachments", attachments: { files: spec.files, notes: spec.notes } }, EMAIL_GATEWAY_URL);
+    attachments = attachments.filter(a => a.kind === "drive").concat(r.files.map(f => ({ kind: "drive", id: f.id, name: f.name, size: f.size })));
+    renderAttachments();
+  }
+  const items = attachments.map(a => ({ id: a.id, name: a.name, size: a.size }));
+  return { driveIds: items.map(a => a.id), items };
+}
+
+/* ── Notes as attachments ──────────────────────────────── */
+let notesData = null;
+async function toggleNotesPicker() {
+  const p = document.getElementById("notesPicker");
+  const show = p.style.display === "none";
+  p.style.display = show ? "" : "none";
+  if (show && !notesData) {
+    try {
+      const [notes, actions] = await Promise.all([fetchSheet(DOMAIN.notes, "Notes"), fetchSheet(DOMAIN.notes, "Actions")]);
+      notesData = { notes: notes.filter(n => n.NoteID).sort((a, b) => new Date(b.Date) - new Date(a.Date)), actions };
+    } catch (e) {
+      document.getElementById("notesList").innerHTML = `<div class="list-empty">Couldn't load notes: ${escapeHtml(e.message)}</div>`;
+      return;
+    }
+  }
+  if (show) renderNotesList();
+}
+function renderNotesList() {
+  const q = document.getElementById("notesSearch").value.trim().toLowerCase();
+  const rows = notesData.notes.filter(n => !q || [n.Topic, n.SubTopic || n["Sub Topic"], fmtDate(n.Date), n.Note].join(" ").toLowerCase().includes(q));
+  document.getElementById("notesList").innerHTML = rows.length ? rows.slice(0, 100).map(n => `
+    <label class="note-item"><input type="checkbox" data-note="${escapeHtml(n.NoteID)}" ${attachments.some(a => a.noteId === n.NoteID) ? "checked" : ""}
+       onchange="toggleNote('${escapeHtml(n.NoteID)}', this.checked)">
+      <div><div style="color:var(--foam);font-weight:600;">${escapeHtml(n.Topic || "Untitled")}${(n.SubTopic || n["Sub Topic"]) ? " · " + escapeHtml(n.SubTopic || n["Sub Topic"]) : ""}</div>
+      <div class="n-meta">${fmtDate(n.Date)} · ${escapeHtml(String(n.Note || "").slice(0, 90))}</div></div></label>`).join("")
+    : `<div class="list-empty">No notes match.</div>`;
+}
+function toggleNote(id, on) {
+  if (!on) { attachments = attachments.filter(a => a.noteId !== id); composeSaved = false; return renderAttachments(); }
+  const n = notesData.notes.find(x => x.NoteID === id); if (!n) return;
+  const acts = notesData.actions.filter(a => a.NoteID === id);
+  const html = noteHtml(n, acts);
+  const name = `Note - ${n.Topic || "Untitled"} - ${fmtDate(n.Date)}`;
+  attachments.push({ kind: "note", noteId: id, name: name + ".pdf", html, size: 0 });
+  composeSaved = false; renderAttachments();
+}
+function noteHtml(n, acts) {
+  const e = v => escapeHtml(String(v == null ? "" : v));
+  const row = (k, v) => v ? `<tr><th style="text-align:left;padding:6px 10px;background:#eef6f4;width:120px;vertical-align:top;">${k}</th><td style="padding:6px 10px;white-space:pre-wrap;">${e(v)}</td></tr>` : "";
+  return `<html><body style="font-family:Arial,sans-serif;font-size:12px;color:#16303F;">
+    <h2 style="margin:0 0 4px;">${e(n.Topic || "Note")}</h2>
+    <div style="color:#5F7788;margin-bottom:12px;">${e(n.SubTopic || n["Sub Topic"])} ${e(fmtDate(n.Date))}</div>
+    <table style="border-collapse:collapse;width:100%;border:1px solid #d8e5ed;">
+      ${row("Note", n.Note)}${row("Attachments", n.Attachments)}${row("Copy in", n.CopyIn)}
+    </table>
+    ${acts.length ? `<h3 style="margin:18px 0 6px;">Actions</h3>
+    <table style="border-collapse:collapse;width:100%;border:1px solid #d8e5ed;">
+      <tr style="background:#eef6f4;"><th style="padding:6px;text-align:left;">Action</th><th style="padding:6px;text-align:left;">By</th><th style="padding:6px;text-align:left;">Due</th><th style="padding:6px;text-align:left;">Status</th></tr>
+      ${acts.map(a => `<tr><td style="padding:6px;border-top:1px solid #d8e5ed;">${e(a.Action)}</td><td style="padding:6px;border-top:1px solid #d8e5ed;">${e(a["By Member"])}</td>
+        <td style="padding:6px;border-top:1px solid #d8e5ed;">${e(fmtDate(a["By Date"]))}</td><td style="padding:6px;border-top:1px solid #d8e5ed;">${e(a.Status)}</td></tr>`).join("")}
+    </table>` : ""}
+  </body></html>`;
+}
+
+/* ── Resend (Tracking row → Compose in Resend mode) ────── */
+let resendOf = null;           // original Batch Key; written to Tracking and Sent as "Resend Of"
+let resendRecipients = null;   // { one: [email], all: [emails] }
+
+async function openResend(r) {
+  const batch = r["Batch Key"];
+  const sent = (await eFetch("Sent")).find(x => x["Sent ID"] === batch);
+  if (!sent) throw new Error("No Sent record for this batch, so the original message can't be loaded.");
+  resetCompose();
+
+  let subj = String(sent["Subject"] || "");
+  const pSel = document.getElementById("subjectPrefix");
+  const hit = [...pSel.options].find(o => o.value && subj.startsWith(o.value + " "));
+  if (hit) { pSel.value = hit.value; subj = subj.slice(hit.value.length + 1); }
+  document.getElementById("emailSubject").value = subj;
+
+  selectedTmplId = sent["Template ID"] || null;
+  document.getElementById("composeTemplate").value = selectedTmplId || "";
+  quillBody.root.innerHTML = sent["Body"] || "";                 // older rows include the signature in the body
+  document.getElementById("sigSelect").value = sent["Signature ID"] || "";
+  updateSigPreview();
+  const rx = sent["Reply Expected"] || r["Reply Expected"];
+  document.getElementById("replyExpected").checked = String(rx || "").toLowerCase() === "yes";
+  let items = []; try { items = JSON.parse(sent["Attachments"] || "[]"); } catch (_) {}
+  attachments = items.filter(f => f.id).map(f => ({ kind: "drive", id: f.id, name: f.name, size: f.size || 0 }));
+  renderAttachments();
+  String(sent["CC"]  || "").split(",").map(e => e.trim()).filter(Boolean).forEach(e => recipientsCC.addValue({ email: e, name: "" }));
+  String(sent["BCC"] || "").split(",").map(e => e.trim()).filter(Boolean).forEach(e => recipientsBCC.addValue({ email: e, name: "" }));
+
+  const all = [...new Set(trackRows.filter(t => t["Batch Key"] === batch).map(t => String(t["Recipient Email"] || "").trim()).filter(Boolean))];
+  resendRecipients = { one: [r["Recipient Email"]].filter(Boolean), all };
+  setComposeRecipients(resendRecipients.one);
+  showResendBanner(batch, all.length, sent["Subject"]);
+  if (items.length && attachments.length < items.length) showToast("Some original attachments could not be restored", "error");
+  openCompose();
+  composeSaved = true;
+}
+function showResendBanner(batch, allN, subject) {
+  resendOf = batch;
+  document.getElementById("composeTitle").textContent = "Resend Email";
+  document.getElementById("resendOfLabel").textContent = subject || batch;
+  document.getElementById("resendAllWrap").style.display = allN ? "" : "none";
+  document.getElementById("resendAllN").textContent = allN || 0;
+  document.getElementById("resendBanner").style.display = "flex";
+}
+function setComposeRecipients(emails) {
+  selectedMemberEmails.clear(); recipientsTo.clear();
+  const known = new Set(members.map(m => getMemberEmail(m).toLowerCase()).filter(Boolean));
+  emails.forEach(e => known.has(e.toLowerCase()) ? selectedMemberEmails.add(e.toLowerCase()) : recipientsTo.addValue({ email: e, name: "" }));
+  renderMembersList(); updateRecipientCount();
+}
+
+/* ── Test send ─────────────────────────────────────────── */
+async function sendTest() {
+  const to = document.getElementById("testEmail").value.trim();
+  const btn = document.getElementById("testSendBtn");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return showToast("Enter a valid test address", "error");
+  const prefix = document.getElementById("subjectPrefix").value;
+  const subject = (prefix + " " + document.getElementById("emailSubject").value).trim();
+  if (!subject) return showToast("Please provide a subject", "error");
+  const sig = signatures.find(x => x["SignatureID"] === document.getElementById("sigSelect").value);
+  const sigHtml = sig?.["Body"] ? `<br><hr style="border:none;border-top:1px solid #ddd;margin:16px 0;">${sig["Body"]}` : "";
+  const first = [...selectedMemberEmails][0];
+  const member = first && members.find(m => getMemberEmail(m).toLowerCase() === first);
+  btn.disabled = true;
+  try {
+    const res = await gw({ action: "sendNow", test: true, batchKey: "TEST", subject, attachments: attachSpec(),
+      recipients: [{ email: to, name: to, key: "TEST-" + uid(), resolvedBody: resolveVariables(quillBody.root.innerHTML, member) + sigHtml }] }, EMAIL_GATEWAY_URL);
+    const r = res.results?.[0];
+    if (!r?.ok) throw new Error(r?.error || "Test was not sent");
+    showToast("Test sent to " + to, "success");
+  } catch (e) { showToast("Test failed: " + e.message, "error"); }
+  finally { btn.disabled = false; }
+}
+
+/* ── Analytics Dashboard ───────────────────────────────── */
+function openAnalytics() {
+  document.getElementById("analyticsFrame").src = "dashboardModal.html";
+  document.getElementById("analyticsModal").classList.add("open");
+}
+function closeAnalytics() {
+  document.getElementById("analyticsModal").classList.remove("open");
+  document.getElementById("analyticsFrame").src = "about:blank";
+  inBackground(Promise.all([loadDashboard(), loadTracking()]));
 }
 
 /* ================================================================
@@ -2102,16 +2327,42 @@ document.getElementById("togglePreviewBtn").addEventListener("click", () => {
   if(pv.style.display === "none") {
     buildPreview();
     pv.style.display = "block";
-    document.getElementById("togglePreviewBtn").textContent = "Hide Preview";
+    document.getElementById("togglePreviewBtn").innerHTML = `<i data-lucide="eye-off"></i> Hide Preview`;
   } else {
     pv.style.display = "none";
-    document.getElementById("togglePreviewBtn").textContent = "Update & Review Preview";
+    document.getElementById("togglePreviewBtn").innerHTML = `<i data-lucide="eye"></i> Update & Review Preview`;
   }
+  if(window.lucide)lucide.createIcons();
 });
 document.getElementById("sendEmailBtn").addEventListener("click",sendEmail);
 document.getElementById("saveDraftBtn").addEventListener("click",saveDraft);
 document.getElementById("resetComposeBtn").addEventListener("click",resetCompose);
 document.getElementById("refreshDraftsBtn").addEventListener("click", loadDrafts);
+
+// Compose modal
+document.getElementById("openComposeBtn").addEventListener("click", openCompose);
+document.getElementById("composeClose").addEventListener("click", () => closeCompose(false));
+document.getElementById("composeModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeCompose(false); });
+document.getElementById("composeModal").addEventListener("input", () => { composeSaved = false; });
+document.getElementById("composeModal").addEventListener("change", () => { composeSaved = false; });
+document.getElementById("testSendBtn").addEventListener("click", sendTest);
+document.getElementById("resendAll").addEventListener("change", e => {
+  if (resendRecipients) setComposeRecipients(e.target.checked ? resendRecipients.all : resendRecipients.one);
+});
+document.getElementById("attachFileBtn").addEventListener("click", () => document.getElementById("attachFilePicker").click());
+document.getElementById("attachFilePicker").addEventListener("change", e => { addLocalFiles(e.target.files); e.target.value = ""; });
+document.getElementById("attachDriveBtn").addEventListener("click", addDriveFile);
+document.getElementById("attachDriveLink").addEventListener("keydown", e => { if (e.key === "Enter") addDriveFile(); });
+document.getElementById("attachNotesBtn").addEventListener("click", toggleNotesPicker);
+document.getElementById("notesSearch").addEventListener("input", renderNotesList);
+const drop = document.getElementById("attachCard");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); document.getElementById("attachDrop").classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); document.getElementById("attachDrop").classList.remove("over"); }));
+drop.addEventListener("drop", e => addLocalFiles(e.dataTransfer.files));
+
+// Analytics modal
+document.getElementById("openAnalyticsBtn").addEventListener("click", openAnalytics);
+document.getElementById("analyticsModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeAnalytics(); });
 
 // Initialization
 initQuills();
