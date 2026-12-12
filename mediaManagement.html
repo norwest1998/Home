@@ -1455,7 +1455,7 @@ async function savePost(isQueueAction) {
             showModalStatus("Changes saved.", "success");
         }
 
-        await loadAll();
+        inBackground(loadAll());
         setTimeout(closeModal, 800);
     } catch (e) {
         showModalStatus("Update failed: " + e.message, "error");
@@ -2364,14 +2364,14 @@ document.getElementById("btnSaveTemplate").addEventListener("click", async () =>
             await appendSheet(QUEUE_DOMAIN, TEMPLATES_SHEET, tplData);
         }
 
-        // Cross-module update to Series table
-        await updateSheet(DOMAIN.racing, "Series", seriesId, {
+        // Cross-module update to Series table (non-critical: runs alongside, not awaited)
+        updateSheet(DOMAIN.racing, "Series", seriesId, {
             NoticeImageID: bgImageId,
             NoticeTemplateJson: tplData.TemplateJson
         }).catch(err => console.warn("Series direct update non-critical fallback:", err));
 
         showTplModalStatus("Template saved successfully!", "success");
-        await loadTemplates();
+        inBackground(loadTemplates());
         setTimeout(closeTemplateModal, 700);
 
     } catch(err) {
@@ -2400,7 +2400,7 @@ document.getElementById("btnDeleteTemplate").addEventListener("click", async () 
 
     try {
         await deleteRow(QUEUE_DOMAIN, TEMPLATES_SHEET, editingTemplateId);
-        await loadTemplates();
+        inBackground(loadTemplates());
         closeTemplateModal();
     } catch(err) {
         alert("Delete failed: " + err.message);

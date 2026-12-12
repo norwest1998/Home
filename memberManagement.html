@@ -733,11 +733,10 @@ async function handleMemberAction(action, row) {
     try {
         await runMemberActionApi(action, member);
         showMsg('memberActionsMsg', `${ACTION_LABELS[action]} completed for ${member.name}.`, false);
-        await loadMembers();
-        if (activeModalMember && activeModalMember.row === row) {
-            const refreshed = allMembers.find(m => m.row === row) || member;
-            await openMemberModal(refreshed, true);
-        }
+        inBackground(loadMembers().then(() => {
+            if (activeModalMember && activeModalMember.row === row)
+                openMemberModal(allMembers.find(m => m.row === row) || member, true);
+        }));
     } catch (err) {
         showMsg('memberActionsMsg', 'Error: ' + err.message, true);
     }
@@ -754,7 +753,7 @@ async function handleBulkAction(action) {
         await Promise.all(members.map(m => runMemberActionApi(action, m)));
         showMsg('memberActionsMsg', `${ACTION_LABELS[action]} completed for ${members.length} member(s).`, false);
         selectedMemberRows.clear();
-        await loadMembers();
+        inBackground(loadMembers());
     } catch (err) {
         showMsg('memberActionsMsg', 'Error: ' + err.message, true);
     }
@@ -1069,9 +1068,10 @@ async function handleModalAction(action) {
     try {
         await runMemberActionApi(action, activeModalMember);
         showMsg('modalMsg', `${ACTION_LABELS[action]} completed.`, false);
-        await loadMembers();
-        const refreshed = allMembers.find(m => m.row === activeModalMember.row) || activeModalMember;
-        await openMemberModal(refreshed, true);
+        const row = activeModalMember.row, cur = activeModalMember;
+        inBackground(loadMembers().then(() => {
+            if (activeModalMember && activeModalMember.row === row) openMemberModal(allMembers.find(m => m.row === row) || cur, true);
+        }));
     } catch (err) {
         showMsg('modalMsg', 'Error: ' + err.message, true);
     }
@@ -1247,7 +1247,7 @@ async function deleteRoleRow(i) {
     if (!confirm(`Delete role ${r.role}?`)) return;
     try {
         await deleteRow(DOMAIN.members, 'CommitteeRoles', r.id);
-        await loadCommitteeRoles();
+        committeeRoles.splice(i, 1); renderCommitteeRoles();
         showMsg('rolesMsg', 'Removed.', false);
     } catch (err) {
         showMsg('rolesMsg', 'Error removing: ' + err.message, true);
@@ -1388,8 +1388,9 @@ async function deleteCommitteeRow(i) {
     if (!confirm(`Remove ${c.role}${c.member ? ' – ' + c.member : ''}?`)) return;
     try {
         await deleteRow(DOMAIN.members, 'Committee', c.id);
-        await loadCommittee();
-        if (await syncCommitteeFlag(c.member)) await loadMembers();
+        committee.splice(i, 1); renderCommittee();
+        const m = allMembers.find(x => x.name === c.member);
+        if (await syncCommitteeFlag(c.member) && m) { m.committee = false; filterMemberDirectory(); }
         showMsg('committeeMsg', 'Removed.', false);
     } catch (err) {
         showMsg('committeeMsg', 'Error removing: ' + err.message, true);

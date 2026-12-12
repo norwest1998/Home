@@ -602,7 +602,7 @@ async function saveCreate() {
     try {
         await gw({ action: "createUser", email, name: sel.selectedOptions[0].dataset.name, role: $("cRole").value, loginType: lt.join(",") });
         status("createStatus", "User created.", "success");
-        await loadAll(); AuditLog.load();
+        inBackground(loadAll()); AuditLog.load();
         setTimeout(() => $("createModal").classList.remove("open"), 600);
     } catch (e) { status("createStatus", "Error: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Create User"; }
@@ -640,7 +640,7 @@ async function saveEdit() {
             newEmail: newEmail !== lc(editing.Email) ? newEmail : "", clearLock
         });
         status("editStatus", "Saved.", "success");
-        await loadAll(); AuditLog.load();
+        inBackground(loadAll()); AuditLog.load();
         setTimeout(() => $("editModal").classList.remove("open"), 600);
     } catch (e) { status("editStatus", "Error: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Save"; }

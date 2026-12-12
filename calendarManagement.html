@@ -1771,17 +1771,16 @@ eventForm.addEventListener("submit", async (e) => {
   try {
     if (isAdd) {
       const dates = buildDates();
-      for (const [i, d] of dates.entries()) {
-        logAction(`Adding event ${i + 1}/${dates.length}...`);
-        await appendSheet(DOMAIN.calendar, "Event Data", { ...rowFor(d), "HexKey": generateUnique8DigitHex() });
-      }
+      logAction(`Adding ${dates.length} event(s)...`);
+      await batchWrite(dates.map(d => ({ op: "append", domain: DOMAIN.calendar, sheet: "Event Data",
+                                         rowData: { ...rowFor(d), "HexKey": generateUnique8DigitHex() } })));
       logAction(`${dates.length} event(s) added.`);
     } else {
       await updateSheet(DOMAIN.calendar, "Event Data", modalHexKey.value, rowFor(parseYMD(modalDate.value)));
       logAction("Event updated successfully.");
     }
     eventModal.classList.add("hidden");
-    await loadData();
+    inBackground(loadData());
   } catch (err) { logAction(`Save failed: ${err.message}`); }
 });
 
@@ -1860,8 +1859,7 @@ requestBtn.addEventListener("click", async () => {
     logAction(`Reschedule requested for ${currentEvent?.Class || 'Event'} → slot ${slotHex}`);
     
     const preservedHex = selectedHex;
-    await loadData();
-    if (preservedHex) selectEvent(preservedHex);
+    inBackground(loadData().then(() => { if (preservedHex) selectEvent(preservedHex); }));
   } catch (err) {
     logAction(`Error: ${err.message}`);
   } finally {
@@ -1940,7 +1938,7 @@ approveBtn.addEventListener("click", async () => {
     
     selectedHex = null;
     selectedRows.delete(String(event.HexKey));
-    await loadData();
+    inBackground(loadData());
   } catch (err) {
     logAction(`Error: ${err.message}`);
   } finally {
@@ -1990,13 +1988,12 @@ document.getElementById("bulkDeleteBtn").addEventListener("click", async () => {
   if (!selectedRows.size) { logAction("No events selected."); return; }
   if (!confirm(`Cancel ${selectedRows.size} selected event(s)? This cannot be undone.`)) return;
   logAction(`Cancelling ${selectedRows.size} event(s)...`);
-  for (const hex of selectedRows) {
-    try {
-      await updateSheet(DOMAIN.calendar, "Event Data", hex, { Results: "Cancelled" });
-      logAction(`Cancelled event ${hex}`);
-    } catch(err) { logAction(`Error cancelling ${hex}: ${err.message}`); }
-  }
+  try {
+    await batchWrite([...selectedRows].map(hex => ({ op: "update", domain: DOMAIN.calendar, sheet: "Event Data", hexKey: hex, updates: { Results: "Cancelled" } })));
+    logAction(`Cancelled ${selectedRows.size} event(s).`);
+  } catch(err) { logAction(`Error cancelling: ${err.message}`); }
   selectedRows.clear();
+  inBackground(loadData());
 });
 
 function renderClassPills() {
