@@ -1012,14 +1012,20 @@ async function saveMemberDetails() {
             const sheetKey = KEY_MAP[c.key] || c.key;
             updates[sheetKey] = c.after;
         });
-        await updateSheet(DOMAIN.members, "Members", activeModalMember.id, updates);
-
+        // Optimistic: show the change now, save in the background, roll back if the save fails.
+        const idx = allMembers.findIndex(m => m.row === activeModalMember.row);
+        const prev = idx >= 0 ? allMembers[idx] : null;
+        if (idx >= 0) { allMembers[idx] = updatedData; filterMemberDirectory(); renderMemberStats(); }
+        try {
+            await updateSheet(DOMAIN.members, "Members", activeModalMember.id, updates);
+        } catch (err) {
+            if (idx >= 0) { allMembers[idx] = prev; filterMemberDirectory(); renderMemberStats(); }
+            throw err;
+        }
+        updateAdminCache("members", allMembers);
+        openMemberModal(updatedData, true);
         showMsg('modalMsg', `Saved ${changes.length} change(s) successfully.`, false);
-        await loadMembers();
-        await AuditLog.load();
-
-        const refreshed = allMembers.find(m => m.row === activeModalMember.row) || updatedData;
-        await openMemberModal(refreshed, true);
+        AuditLog.load();                                   // refresh in the background, don't block the save
     } catch (err) {
         showMsg('modalMsg', 'Error saving changes: ' + err.message, true);
     } finally {
@@ -1087,7 +1093,7 @@ async function sendBulkAction(action, btn) {
     try {
         await apiPost(action, {});
         showMsg(`msg-${action}`, 'Sent to all active members.', false);
-        await AuditLog.load();
+        AuditLog.load();
     } catch (err) {
         showMsg(`msg-${action}`, 'Error: ' + err.message, true);
     } finally {

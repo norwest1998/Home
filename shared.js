@@ -159,8 +159,19 @@ async function fetchSheet(domain, sheetName, hexKey = null) {
     const data = await gw({ action: action, domain: domain, sheet: sheetName, hexKey: hexKey}); 
  
     const rows = data.values ?? [];
-    if (rows.length > 0) registerSchema(domain, sheetName, rows); // fire-and-forget
-    return rows;
+    return rows;   // schema drift is checked by the gateway's daily trigger, not on every page load
+}
+
+// Last `limit` audit rows (optionally for one record) without reading the whole AuditLog.
+// Falls back to the full fetch if the gateway hasn't been redeployed with auditTail yet.
+async function fetchAuditTail(limit = 300, recordId = "") {
+    try {
+        const data = await gw({ action: "auditTail", domain: DOMAIN.audit, sheet: "AuditLog", limit, recordId });
+        return data.values ?? [];
+    } catch (e) {
+        if (!/Forbidden|unsupported/i.test(e.message)) throw e;
+        return fetchSheet(DOMAIN.audit, "AuditLog");
+    }
 }
 
 async function searchSheet(domain, sheetName, filtersArray) {
@@ -173,16 +184,6 @@ async function batchFetchSheets(requestsArray) {
      
     const data = await gw({ action: "batchFetch", requests: requestsArray });  
 
-    // Fire-and-forget schema registration for all fetched sheets
-    if (data.results) {
-        Object.keys(data.results).forEach(key => {
-            const [domain, sheetName] = key.split("|");
-            const rows = data.results[key];
-            if (Array.isArray(rows) && rows.length > 0) {
-               registerSchema(domain, sheetName, rows);
-            }
-        });
-    }
     return data.results;
 }
 
