@@ -645,7 +645,7 @@ select.form-input option{background:var(--ocean-mid);color:var(--foam)}
           <select id="seasonSelect" class="season-dropdown"></select>
           <select id="monthSelect" class="season-dropdown" style="min-width:140px;"></select>
           <button class="filter-pill" id="rescheduledToggle">Rescheduled Only</button>
-          <div class="class-pill-group" id="classPillGroup"></div>
+          <select id="seriesSelect" class="season-dropdown" style="min-width:180px;"></select>
         </div>
         <!-- Right: Bulk icons + Select All -->
         <div class="bulk-align-group" style="display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto;">
@@ -1022,7 +1022,7 @@ const CURRENT_SEASON_START = now.getMonth() >= 6 ? now.getFullYear() : now.getFu
 let selectedSeason = String(CURRENT_SEASON_START);
 let pastLoaded = false;          // first load is upcoming events only; "Earlier seasons…" loads the rest
 const PAST_OPT = "__past";
-let selectedClass = "";
+let selectedSeries = "";        // lowercase SeriesID, "" = all
 let rescheduledOnly = false;
 let selectedMonth = "";
 let selectedRows = new Set();
@@ -1030,7 +1030,7 @@ let selectedRows = new Set();
 /* DOM References */
 const eventsBody = document.getElementById("eventsBody");
 const rescheduledToggle = document.getElementById("rescheduledToggle");
-const classPillGroup = document.getElementById("classPillGroup");
+const seriesSelect = document.getElementById("seriesSelect");
 const seasonSelect = document.getElementById("seasonSelect");
 const availableDates = document.getElementById("availableDates");
 const requestBtn = document.getElementById("requestRescheduleBtn");
@@ -1087,7 +1087,7 @@ function seasonEvents() {
       if (monthStr !== selectedMonth) return false;
     }
     if (selectedSeason && !String(e.Season || "").startsWith(String(selectedSeason))) return false;
-    if (selectedClass && e.Class !== selectedClass) return false;
+    if (selectedSeries && String(e.SeriesID || "").trim().toLowerCase() !== selectedSeries) return false;
     
     if (rescheduledOnly) {
       const reschedVal = String(e["Rescheduled Date"] || "").trim();
@@ -1127,6 +1127,7 @@ function renderSeasonDropdown() {
     selectedRows.clear();
     renderStats();
     renderClassEventsPills();
+    renderClassPills();
     renderMonthDropdown();
     renderTable();
   });
@@ -2038,23 +2039,20 @@ document.getElementById("bulkDeleteBtn").addEventListener("click", async () => {
   inBackground(loadData());
 });
 
+// Series filter: series with events in the selected season (plus the current choice)
 function renderClassPills() {
-  classPillGroup.innerHTML = classes
-  .filter(c => c.ClassName !== "M")
-  .map(c => `
-    <button class="class-pill ${c.ClassName === selectedClass ? 'active' : ''}" data-class="${c.ClassName}" title="${c.ClassName}">
-      ${classInsignia(c.ClassName)}
-    </button>
-  `).join("");
-
-  classPillGroup.querySelectorAll(".class-pill").forEach(btn =>
-    btn.addEventListener("click", () => {
-      selectedClass = selectedClass === btn.dataset.class ? "" : btn.dataset.class;
-      classPillGroup.querySelectorAll(".class-pill").forEach(b => b.classList.toggle("active", b.dataset.class === selectedClass));
-      renderTable();
-    })
-  );
+  const inSeason = new Set(eventData
+    .filter(e => e.SeriesID && String(e.Season || "").startsWith(String(selectedSeason)))
+    .map(e => String(e.SeriesID).trim().toLowerCase()));
+  if (selectedSeries) inSeason.add(selectedSeries);
+  const opts = seriesList
+    .filter(sr => inSeason.has(gv(sr, "ID").toLowerCase()))
+    .map(sr => ({ id: gv(sr, "ID").toLowerCase(), name: gv(sr, "SeriesName") || gv(sr, "ID") }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  seriesSelect.innerHTML = `<option value="">All Series</option>` +
+    opts.map(o => `<option value="${o.id}" ${o.id === selectedSeries ? "selected" : ""}>${o.name}</option>`).join("");
 }
+seriesSelect.addEventListener("change", e => { selectedSeries = e.target.value; selectedRows.clear(); renderTable(); });
 
 async function runSeasonOp({ btn, msgElem, loadingMsg, actionFn }) {
   const originalBtnHTML = btn.innerHTML;
