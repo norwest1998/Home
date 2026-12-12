@@ -51,6 +51,29 @@ table.users-table { width:100%; border-collapse:collapse; font-size:12px; }
 .traffic-pill strong { font-size: 13px; color: var(--foam); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
 .traffic-pill span { font-size: 12px; color: var(--glow); font-family: var(--font-data); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; text-align: right; }
 
+/* Usage dashboard */
+.ua-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:18px; }
+.ua-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+@media (max-width: 900px) { .ua-grid { grid-template-columns:1fr; } }
+.ua-card { background:var(--glass-fill); border:1px solid var(--glass-border); border-radius:10px; padding:14px; min-width:0; }
+.ua-card h4 { font-family:var(--font-data); font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:var(--foam-dim); margin:0 0 10px; font-weight:600; }
+.ua-card svg { display:block; width:100%; height:auto; overflow:visible; }
+.ua-card svg text { fill:var(--foam-dim); font-size:10px; font-family:var(--font-data); }
+.ua-bar { fill:var(--glow); }
+.ua-hit:hover + .ua-bar, .ua-hit:hover ~ .ua-bar { opacity:.75; }
+.ua-hbar { display:grid; grid-template-columns:minmax(90px,38%) 1fr 44px; gap:8px; align-items:center; font-size:12px; color:var(--foam); padding:3px 0; }
+.ua-hbar .lbl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ua-hbar .trk { height:10px; }
+.ua-hbar .fill { height:100%; background:var(--glow); border-radius:0 4px 4px 0; min-width:2px; }
+.ua-hbar .val { text-align:right; font-family:var(--font-data); color:var(--foam-dim); }
+.ua-tip { position:fixed; pointer-events:none; background:var(--ocean-deep); border:1px solid var(--glass-border); border-radius:8px;
+    padding:6px 9px; font-size:11.5px; color:var(--foam); z-index:2000; display:none; white-space:nowrap; }
+.ua-heat td { width:calc(100%/25); height:18px; border-radius:3px; padding:0; }
+.ua-heat th { font-family:var(--font-data); font-size:9.5px; color:var(--foam-dim); font-weight:400; padding:0 4px 0 0; text-align:right; }
+.ua-heat { border-collapse:separate; border-spacing:2px; width:100%; }
+.ua-th-sort { cursor:pointer; }
+.ua-th-sort:hover { color:var(--foam); }
+
 .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:1000; align-items:center; justify-content:center; padding:20px; }
 .modal-overlay.open { display:flex; }
 .modal { background:var(--ocean-mid); border:1px solid var(--glass-border); border-radius:16px; width:100%; max-width:540px;
@@ -113,6 +136,7 @@ table.users-table { width:100%; border-collapse:collapse; font-size:12px; }
                 <div class="tab-row">
                     <button class="tab active" data-tab="tabUsers">Users Directory</button>
                     <button class="tab" data-tab="tabLogins" id="tabLoginsBtn">Login Log</button>
+                    <button class="tab" data-tab="tabUsage" id="tabUsageBtn">Usage</button>
                     <button class="tab" data-tab="tabTraffic" id="tabTrafficBtn">Page Traffic</button>
                     <button class="tab" data-tab="tabAccess" id="tabAccessBtn">Access</button>
                 </div>
@@ -175,6 +199,43 @@ table.users-table { width:100%; border-collapse:collapse; font-size:12px; }
                 </table>
             </div>
             <div class="empty-state" id="loginsEmpty" style="display:none;">No login activity recorded yet.</div>
+        </div>
+
+        <!-- USAGE DASHBOARD (ADMIN ONLY) -->
+        <div class="tab-content" id="tabUsage">
+            <div class="users-toolbar">
+                <select class="glass-select" id="uaRange">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="365">Last 12 months</option>
+                </select>
+                <select class="glass-select" id="uaRole"><option value="">All Roles</option></select>
+                <button class="btn btn-ghost" id="uaRefresh" style="padding:5px 12px;font-size:11px;">Refresh</button>
+                <span id="uaNote" style="font-size:11px;color:var(--foam-dim);margin-left:auto;"></span>
+            </div>
+            <div class="ua-kpis" id="uaKpis"></div>
+            <div class="ua-card" style="margin-bottom:16px;"><h4>Active users per day</h4><div id="uaDaily"></div></div>
+            <div class="ua-grid">
+                <div class="ua-card"><h4>Most used pages</h4><div id="uaPages"></div></div>
+                <div class="ua-card"><h4>When people use the system (logins + page views)</h4><div id="uaHeat"></div></div>
+            </div>
+            <div class="ua-grid">
+                <div class="ua-card"><h4>Sign-in method</h4><div id="uaMethods"></div></div>
+                <div class="ua-card"><h4>Users with no sign-in in this period</h4><div id="uaDormant" style="max-height:220px;overflow:auto;"></div></div>
+            </div>
+            <div class="users-table-wrap">
+                <table class="users-table">
+                    <thead><tr id="uaHead">
+                        <th class="ua-th-sort" data-k="name">User</th><th class="ua-th-sort" data-k="role">Role</th>
+                        <th class="ua-th-sort" data-k="logins">Logins</th><th class="ua-th-sort" data-k="days">Active days</th>
+                        <th class="ua-th-sort" data-k="views">Page views</th><th class="ua-th-sort" data-k="fails">Failed</th>
+                        <th class="ua-th-sort" data-k="last">Last active</th><th>Top page</th>
+                    </tr></thead>
+                    <tbody id="uaBody"></tbody>
+                </table>
+            </div>
+            <div class="ua-tip" id="uaTip"></div>
         </div>
 
         <!-- TAB 3: PAGE TRAFFIC BREAKDOWN -->
@@ -401,6 +462,7 @@ document.querySelectorAll(".tab[data-tab]").forEach(tabBtn => {
         $(tabBtn.dataset.tab).classList.add("active");
         if (tabBtn.dataset.tab === "tabLogins" && !loginLogs.length) loadLogins();
         if (tabBtn.dataset.tab === "tabTraffic") loadTraffic();
+        if (tabBtn.dataset.tab === "tabUsage") Usage.open();
         if (tabBtn.dataset.tab === "tabAccess") Access.open();
     });
 });
@@ -602,7 +664,7 @@ async function saveCreate() {
     try {
         await gw({ action: "createUser", email, name: sel.selectedOptions[0].dataset.name, role: $("cRole").value, loginType: lt.join(",") });
         status("createStatus", "User created.", "success");
-        await loadAll(); AuditLog.load();
+        inBackground(loadAll()); AuditLog.load();
         setTimeout(() => $("createModal").classList.remove("open"), 600);
     } catch (e) { status("createStatus", "Error: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Create User"; }
@@ -640,7 +702,7 @@ async function saveEdit() {
             newEmail: newEmail !== lc(editing.Email) ? newEmail : "", clearLock
         });
         status("editStatus", "Saved.", "success");
-        await loadAll(); AuditLog.load();
+        inBackground(loadAll()); AuditLog.load();
         setTimeout(() => $("editModal").classList.remove("open"), 600);
     } catch (e) { status("editStatus", "Error: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Save"; }
@@ -675,10 +737,153 @@ if (isAdmin) {
         `<div class="glass" style="padding:24px;margin-bottom:24px;">Administrator access is required to view user management and access logs.</div>`);
     $("tabLoginsBtn").style.display = "none";
     $("tabTrafficBtn").style.display = "none";
+    $("tabUsageBtn").style.display = "none";
     $("tabAccessBtn").style.display = "none";
     $("newUserBtn").style.display = "none";
 }
 if (window.lucide) lucide.createIcons();
+</script>
+<script>
+/* ---------- USAGE DASHBOARD ---------- */
+const Usage = (() => {
+    let data = null, loadedDays = 0, sortK = "views", sortDir = -1;
+    const DAY = 864e5, WD = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    const dayKey = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+    const userOf = em => users.find(u => lc(u.Email) === em) || { Name: em, Role: "", Email: em };
+    const tip = (e, html) => { const t = $("uaTip"); if (!html) { t.style.display = "none"; return; }
+        t.innerHTML = html; t.style.display = "block"; t.style.left = (e.clientX + 12) + "px"; t.style.top = (e.clientY + 12) + "px"; };
+
+    async function open(force) {
+        if (!isAdmin) return;
+        const days = Number($("uaRange").value);
+        const roles = [...new Set(users.map(u => u.Role).filter(Boolean))].sort();
+        const cur = $("uaRole").value;
+        $("uaRole").innerHTML = `<option value="">All Roles</option>` + roles.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+        $("uaRole").value = cur;
+        if (data && !force && loadedDays >= days) return render();
+        $("uaKpis").innerHTML = `<div class="glass stat-card"><span><span class="spinner"></span> Loading usage…</span></div>`;
+        try {
+            data = await apiGet("getUsageAnalytics", { days: Math.max(days, 90) });
+            loadedDays = data.days;
+            render();
+        } catch (e) { $("uaKpis").innerHTML = `<div style="color:#ff6b6b;">Error: ${escapeHtml(e.message)}</div>`; }
+    }
+
+    function render() {
+        const days = Number($("uaRange").value), role = $("uaRole").value, cutoff = Date.now() - days * DAY;
+        const keep = (ts, em) => new Date(ts).getTime() >= cutoff && (!role || userOf(em).Role === role);
+        const logins = data.logins.filter(r => keep(r[0], r[1])), views = data.views.filter(r => keep(r[0], r[1]));
+        const ok = logins.filter(r => r[3] === "SUCCESS"), fails = logins.filter(r => r[3] !== "SUCCESS");
+
+        // per user
+        const per = {};
+        const P = em => per[em] = per[em] || { em, logins: 0, fails: 0, views: 0, days: new Set(), last: 0, pages: {} };
+        ok.forEach(r => { const p = P(r[1]), t = new Date(r[0]).getTime(); p.logins++; p.days.add(dayKey(t)); p.last = Math.max(p.last, t); });
+        fails.forEach(r => P(r[1]).fails++);
+        views.forEach(r => { const p = P(r[1]), t = new Date(r[0]).getTime(); p.views++; p.days.add(dayKey(t)); p.last = Math.max(p.last, t); p.pages[r[2]] = (p.pages[r[2]] || 0) + 1; });
+        const active = Object.values(per).filter(p => p.logins || p.views);
+        const sessions = new Set(ok.map(r => r[4]).filter(Boolean)).size;
+        const sessViews = views.filter(r => r[3]).length;
+
+        const kpi = (v, l, cls = "") => `<div class="glass stat-card"><div class="stat-val ${cls}">${v}</div><div class="stat-label">${l}</div></div>`;
+        $("uaKpis").innerHTML =
+            kpi(active.length, "Active users", "glow") +
+            kpi(ok.length, "Successful logins") +
+            kpi(views.length, "Page views") +
+            kpi(sessions ? (sessViews / sessions).toFixed(1) : "—", "Pages per session") +
+            kpi(fails.length, "Failed logins", fails.length ? "warn" : "");
+        $("uaNote").textContent = "Page views are counted at most once per page every 15 minutes.";
+
+        renderDaily(days, cutoff, ok, views);
+        hbars("uaPages", tally(views.map(r => r[2])).slice(0, 10), "views");
+        hbars("uaMethods", tally(ok.map(r => r[2] || "unknown")), "logins");
+        renderHeat(ok.concat(views));
+
+        const seen = new Set(active.map(p => p.em));
+        const dormant = users.filter(u => u.Active !== false && !seen.has(lc(u.Email)) && (!role || u.Role === role))
+            .sort((a, b) => String(a.LastLoginAt || "").localeCompare(String(b.LastLoginAt || "")));
+        $("uaDormant").innerHTML = dormant.length ? dormant.map(u => `<div class="ua-hbar" style="grid-template-columns:1fr auto;">
+            <span class="lbl">${escapeHtml(u.Name || u.Email)}</span>
+            <span class="val" style="text-align:right;">${u.LastLoginAt ? "last " + escapeHtml(fmtDT(u.LastLoginAt)) : "never"}</span></div>`).join("")
+            : `<div class="empty-state">Everyone signed in during this period.</div>`;
+
+        const rows = active.map(p => { const u = userOf(p.em), top = Object.entries(p.pages).sort((a, b) => b[1] - a[1])[0];
+            return { name: u.Name || p.em, email: p.em, role: u.Role || "", logins: p.logins, days: p.days.size, views: p.views, fails: p.fails, last: p.last, top: top ? top[0] : "" }; });
+        rows.sort((a, b) => (a[sortK] > b[sortK] ? 1 : a[sortK] < b[sortK] ? -1 : 0) * sortDir);
+        $("uaBody").innerHTML = rows.map(r => `<tr>
+            <td><strong>${escapeHtml(r.name)}</strong><div style="font-size:10.5px;color:var(--foam-dim);">${escapeHtml(r.email)}</div></td>
+            <td><span class="badge badge-default">${escapeHtml(r.role || "—")}</span></td>
+            <td>${r.logins}</td><td>${r.days}</td><td>${r.views}</td>
+            <td style="color:${r.fails ? "#ff6b6b" : "inherit"}">${r.fails || "—"}</td>
+            <td style="font-size:11px;">${r.last ? escapeHtml(fmtDT(r.last)) : "—"}</td>
+            <td style="font-size:11px;">${escapeHtml(r.top || "—")}</td></tr>`).join("")
+            || `<tr><td colspan="8" class="empty-state">No activity in this period.</td></tr>`;
+    }
+
+    function tally(arr) { const m = {}; arr.forEach(k => m[k] = (m[k] || 0) + 1); return Object.entries(m).sort((a, b) => b[1] - a[1]); }
+
+    function hbars(id, entries, unit) {
+        if (!entries.length) { $(id).innerHTML = `<div class="empty-state">No data in this period.</div>`; return; }
+        const max = entries[0][1];
+        $(id).innerHTML = entries.map(([k, v]) => `<div class="ua-hbar" title="${escapeHtml(k)}: ${v} ${unit}">
+            <span class="lbl">${escapeHtml(k)}</span><div class="trk"><div class="fill" style="width:${(v / max * 100).toFixed(1)}%"></div></div>
+            <span class="val">${v}</span></div>`).join("");
+    }
+
+    function renderDaily(days, cutoff, ok, views) {
+        const n = Math.min(days, 365), buckets = [];
+        const start = new Date(); start.setHours(0, 0, 0, 0); start.setTime(start.getTime() - (n - 1) * DAY);
+        for (let i = 0; i < n; i++) { const d = new Date(start.getTime() + i * DAY); buckets.push({ d, k: dayKey(d), users: new Set(), logins: 0, views: 0 }); }
+        const idx = Object.fromEntries(buckets.map((b, i) => [b.k, i]));
+        ok.forEach(r => { const b = buckets[idx[dayKey(r[0])]]; if (b) { b.users.add(r[1]); b.logins++; } });
+        views.forEach(r => { const b = buckets[idx[dayKey(r[0])]]; if (b) { b.users.add(r[1]); b.views++; } });
+        const W = 800, H = 170, pl = 28, pb = 20, pt = 6, max = Math.max(1, ...buckets.map(b => b.users.size));
+        const step = Math.ceil(max / 4), top = step * 4, bw = (W - pl) / n, gap = Math.min(2, bw * .25);
+        const y = v => pt + (H - pt - pb) * (1 - v / top);
+        let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Active users per day">`;
+        for (let v = 0; v <= top; v += step) svg += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,${v ? .07 : .2})"/><text x="${pl - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+        const every = Math.ceil(n / 8);
+        buckets.forEach((b, i) => {
+            const x = pl + i * bw + gap / 2, w = Math.max(1, bw - gap), v = b.users.size, h = y(0) - y(v), r = Math.min(4, w / 2, h);
+            svg += `<g data-i="${i}"><rect class="ua-hit" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent"/>`;
+            if (v) svg += `<path class="ua-bar" d="M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + w - r} Q${x + w},${y(v)} ${x + w},${y(v) + r} V${y(0)} Z"/>`;
+            svg += `</g>`;
+            if (i % every === 0) svg += `<text x="${x + w / 2}" y="${H - 5}" text-anchor="middle">${b.d.toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</text>`;
+        });
+        $("uaDaily").innerHTML = svg + `</svg>`;
+        $("uaDaily").querySelectorAll("g[data-i]").forEach(g => {
+            const b = buckets[g.dataset.i];
+            g.addEventListener("mousemove", e => tip(e, `<strong>${b.d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}</strong><br>
+                ${b.users.size} active user${b.users.size === 1 ? "" : "s"} · ${b.logins} logins · ${b.views} page views`));
+            g.addEventListener("mouseleave", e => tip(e, ""));
+        });
+    }
+
+    function renderHeat(rows) {
+        const grid = WD.map(() => Array(24).fill(0));
+        rows.forEach(r => { const d = new Date(r[0]); grid[(d.getDay() + 6) % 7][d.getHours()]++; });
+        const max = Math.max(1, ...grid.flat());
+        let html = `<table class="ua-heat"><tr><th></th>${Array.from({ length: 24 }, (_, h) => `<th style="text-align:center;">${h % 6 === 0 ? h : ""}</th>`).join("")}</tr>`;
+        grid.forEach((row, d) => {
+            html += `<tr><th>${WD[d]}</th>` + row.map((v, h) => `<td data-t="${WD[d]} ${String(h).padStart(2, "0")}:00 · ${v} event${v === 1 ? "" : "s"}"
+                style="background:${v ? `rgba(94,234,212,${(0.12 + 0.88 * v / max).toFixed(2)})` : "rgba(255,255,255,0.04)"}"></td>`).join("") + `</tr>`;
+        });
+        $("uaHeat").innerHTML = html + `</table><div style="font-size:10px;color:var(--foam-dim);margin-top:6px;">Brighter = busier. Times are your local time.</div>`;
+        $("uaHeat").querySelectorAll("td").forEach(td => {
+            td.addEventListener("mousemove", e => tip(e, escapeHtml(td.dataset.t)));
+            td.addEventListener("mouseleave", e => tip(e, ""));
+        });
+    }
+
+    $("uaRange").addEventListener("change", () => open());
+    $("uaRole").addEventListener("change", () => data && render());
+    $("uaRefresh").addEventListener("click", () => open(true));
+    document.querySelectorAll("#uaHead .ua-th-sort").forEach(th => th.addEventListener("click", () => {
+        sortDir = sortK === th.dataset.k ? -sortDir : (th.dataset.k === "name" || th.dataset.k === "role" ? 1 : -1);
+        sortK = th.dataset.k; if (data) render();
+    }));
+    return { open };
+})();
 </script>
 <script src="access.js"></script>
 <script>

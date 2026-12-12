@@ -101,13 +101,6 @@
     width:100%;
 }
 
-.doc-layout { 
-    display: grid; 
-    grid-template-columns: 240px 1fr; 
-    gap: 20px; 
-    align-items: start; 
-}
-
 .doc-main-column {
     display: flex;
     flex-direction: column;
@@ -383,7 +376,7 @@ table.log-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
 <script>
 const DOC_CONFIG = {
-    docWebAppUrl: "https://script.google.com/macros/s/AKfycbxXLDeqvXmA9dre7InhJKkA6NsCFkaAaHEtmNSyzaFe_a0_f_slphXjQDhJXmJT5Ils/exec",
+    docWebAppUrl: "documents",   // forwarded by dataGateway
     documentsSheet: "Documents",
     versionsSheet: "DocumentVersions",
     rootFolderId: "1h-nPRC_EH2G-SG8PqDWU0WXfTTpO4feM"
@@ -712,7 +705,7 @@ async function handleStatusPillChange(selectEl) {
             alert(`Document published. Visibility automatically set to Public.`);
         }
 
-        await loadDocs();
+        inBackground(loadDocs());
     } catch (err) {
         alert("Status update failed: " + err.message);
         selectEl.value = oldStatus;
@@ -818,7 +811,7 @@ document.getElementById("driveFileArchiveBtn").addEventListener("click", async (
             await updateSheet(DOMAIN.documents, "Documents", matchedDoc.RowID, {
                 Status: "Archived", LastModifiedBy: who, LastModifiedDate: now
             });
-            await loadDocs();
+            inBackground(loadDocs());
         }
 
         alert(`"${currentDriveFile.name}" moved to Archive${matchedDoc ? ' and updated in database.' : '.'}`);
@@ -1039,7 +1032,7 @@ document.getElementById("uploadSaveBtn").addEventListener("click", async () => {
         }
 
         setStep(3, "active");
-        await loadDocs();
+        inBackground(loadDocs());
         setStep(3, "done");
 
         setTimeout(() => {
@@ -1085,7 +1078,7 @@ document.getElementById("markReviewBtn").addEventListener("click", async () => {
         Status: "In Review", ReviewedBy: who, ReviewDate: new Date().toISOString()
     });
     document.getElementById("detailModal").classList.remove("visible");
-    await loadDocs();
+    inBackground(loadDocs());
 });
 document.getElementById("markSignoffBtn").addEventListener("click", async () => {
     const who = document.getElementById("actorName").value.trim();
@@ -1095,7 +1088,7 @@ document.getElementById("markSignoffBtn").addEventListener("click", async () => 
         Status: "Signed Off", SignedOffBy: who, SignOffDate: new Date().toISOString()
     });
     document.getElementById("detailModal").classList.remove("visible");
-    await loadDocs();
+    inBackground(loadDocs());
 });
 
 document.getElementById("syncDriveBtn").addEventListener("click", syncDriveToSheet);

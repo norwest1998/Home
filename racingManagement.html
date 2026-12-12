@@ -542,7 +542,7 @@ async function toggleArchive(id, btn) {
     const f = formats.find(f => gv(f, "formatId") === id), act = isActive(f), used = usageFor(id);
     if (act && used && !confirm(`"${gv(f, "name")}" is used by ${used} series. Archive anyway? Those series keep it.`)) return;
     btn.disabled = true;
-    try { await updateSheet(R, "RacingFormats", id, { active: !act }); await refresh(); }
+    try { await updateSheet(R, "RacingFormats", id, { active: !act }); refreshSoon(); }
     catch (err) { alert("Failed: " + err.message); btn.disabled = false; }
 }
 
@@ -551,14 +551,13 @@ async function cloneFormat(id, btn) {
     btn.disabled = true;
     try {
         const nid = uid("FMT");
-        await appendSheet(R, "RacingFormats", {
+        await batchWrite([{ op: "append", domain: R, sheet: "RacingFormats", rowData: {
             formatId: nid, name: gv(f, "name") + " (copy)", description: gv(f, "description"),
             scoringSystem: gv(f, "scoringSystem"), discardsRule: gv(f, "discardsRule"),
             allowedClassIds: gv(f, "allowedClassIds"), active: true,
             WeightingFormat: gv(f, "WeightingFormat")
-        });
-        for (const s of specsFor(id)) await appendSheet(R, "RaceSpecs", specRow(uid("SPC"), nid, s));
-        await refresh();
+        } }, ...specsFor(id).map(s => ({ op: "append", domain: R, sheet: "RaceSpecs", rowData: specRow(uid("SPC"), nid, s) }))]);
+        refreshSoon();
     } catch (err) { alert("Clone failed: " + err.message); }
     btn.disabled = false;
 }
@@ -572,9 +571,9 @@ async function deleteFormat(id, btn) {
     if (!confirm("Permanently delete this format and its race specs?")) return;
     btn.disabled = true;
     try {
-        for (const s of specsFor(id, true)) await deleteRow(R, "RaceSpecs", gv(s, "specId"));
-        await deleteRow(R, "RacingFormats", id);
-        await refresh();
+        await batchWrite([...specsFor(id, true).map(s => ({ op: "delete", domain: R, sheet: "RaceSpecs", hexKey: gv(s, "specId") })),
+                          { op: "delete", domain: R, sheet: "RacingFormats", hexKey: id }]);
+        refreshSoon();
     } catch (err) { alert("Delete failed: " + err.message); btn.disabled = false; }
 }
 
@@ -587,20 +586,24 @@ async function seedDefaults() {
     ];
     $("seedBtn").disabled = true;
     try {
+        const ops = [];
         for (const [id, name, description, list] of defs) {
-            await appendSheet(R, "RacingFormats", { formatId: id, name, description, scoringSystem: "low_point", discardsRule: "", allowedClassIds: "", active: true, WeightingFormat: "" });
+            ops.push({ op: "append", domain: R, sheet: "RacingFormats", rowData: { formatId: id, name, description, scoringSystem: "low_point", discardsRule: "", allowedClassIds: "", active: true, WeightingFormat: "" } });
             let n = 1;
             for (const [raceType, count] of list)
-                await appendSheet(R, "RaceSpecs", { specId: `SPC-${id.slice(4)}-${n}`, formatId: id, sequence: n++, raceType, count, weight: 1,
-                    configJson: (RACE_TYPES.find(t => t.v === raceType) || {}).cfg || "", active: true });
+                ops.push({ op: "append", domain: R, sheet: "RaceSpecs", rowData: { specId: `SPC-${id.slice(4)}-${n}`, formatId: id, sequence: n++, raceType, count, weight: 1,
+                    configJson: (RACE_TYPES.find(t => t.v === raceType) || {}).cfg || "", active: true } });
         }
-        await refresh();
+        await batchWrite(ops);
+        refreshSoon();
     } catch (err) { alert("Seed failed: " + err.message); }
     $("seedBtn").disabled = false;
 }
 $("seedBtn").addEventListener("click", seedDefaults);
 
-async function refresh() { await loadAll(); if (window.AuditLog) await AuditLog.load(); }
+async function refresh() { await loadAll(); if (window.AuditLog) AuditLog.load(); }   // audit refresh is non-blocking
+// After a save: show the result now and reload data in the background instead of making the user wait.
+function refreshSoon(then) { refresh().then(then).catch(e => console.warn("Refresh failed:", e)); }
 
 /* ============ SERIES SETUP (CRUD) ============ */
 let editingRgId = null;
@@ -693,7 +696,7 @@ async function saveRegatta() {
         if (editingRgId) await updateSheet(R, "Series", editingRgId, data);
         else await appendSheet(R, "Series", data);
         status(st, "Series saved.", "success");
-        await refresh(); setTimeout(closeRgModal, 700);
+        refreshSoon(); setTimeout(closeRgModal, 700);
     } catch (e) { status(st, "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; }
 }
@@ -704,7 +707,7 @@ $("rgBody").addEventListener("click", async e => {
     if (!btn) return openRgModal(id);
     if (!confirm(`Permanently delete series ${id}? Calendar events and results that reference it will be orphaned.`)) return;
     btn.disabled = true;
-    try { await deleteRow(R, "Series", id); await refresh(); }
+    try { await deleteRow(R, "Series", id); refreshSoon(); }
     catch (err) { status($("rgStatus"), "Delete failed: " + err.message, "error"); btn.disabled = false; }
 });
 $("rgSearch").addEventListener("input", renderRegList);
@@ -848,17 +851,19 @@ async function saveFormat() {
             WeightingFormat: $("fPart").value
         };
 
-        if (editingId) await updateSheet(R, "RacingFormats", fid, fdata); else await appendSheet(R, "RacingFormats", fdata);
-
+        const ops = [editingId ? { op: "update", domain: R, sheet: "RacingFormats", hexKey: fid, updates: fdata }
+                               : { op: "append", domain: R, sheet: "RacingFormats", rowData: fdata }];
         for (const [i, s] of modalSpecs.entries()) {
             const sd = { specId: s.specId || uid("SPC"), formatId: fid, sequence: i + 1, raceType: s.raceType,
                 count: isMatch(s.raceType) ? 1 : Number(s.count), weight: isMatch(s.raceType) ? 1 : Number(s.weight), configJson: s.config.trim(), active: true };
-            if (s.specId) await updateSheet(R, "RaceSpecs", s.specId, sd); else await appendSheet(R, "RaceSpecs", sd);
+            ops.push(s.specId ? { op: "update", domain: R, sheet: "RaceSpecs", hexKey: s.specId, updates: sd }
+                              : { op: "append", domain: R, sheet: "RaceSpecs", rowData: sd });
         }
-        for (const sid of removedSpecs) await updateSheet(R, "RaceSpecs", sid, { active: false });   // soft-remove (editors lack delete rights)
+        for (const sid of removedSpecs) ops.push({ op: "update", domain: R, sheet: "RaceSpecs", hexKey: sid, updates: { active: false } });   // soft-remove (editors lack delete rights)
+        await batchWrite(ops);                                 // one request instead of one per row
 
         status($("modalStatus"), "Format saved.", "success");
-        await refresh();
+        refreshSoon();
         setTimeout(closeModal, 700);
     } catch (e) { status($("modalStatus"), "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; btn.textContent = "Save Format"; }
@@ -973,7 +978,7 @@ function classAllowed(s, fid) {                 // is each of the series' classe
     });
 }
 async function saveSeries(id, fields, msg) {
-    try { await updateSheet(R, "Series", id, fields); status($("serStatus"), msg || `${id} updated.`, "success"); await refresh(); }
+    try { await updateSheet(R, "Series", id, fields); status($("serStatus"), msg || `${id} updated.`, "success"); refreshSoon(); }
     catch (err) { status($("serStatus"), "Failed: " + err.message, "error"); renderSeries(); }
 }
 $("serBody").addEventListener("change", e => {
@@ -1038,7 +1043,7 @@ function renderEntries() {
 $("entBody").addEventListener("click", async e => {
     const b = e.target.closest("button[data-e]"); if (!b) return;
     b.disabled = true;
-    try { await updateSheet(R, "SeriesEntries", b.dataset.e, { Status: b.dataset.to }); await refresh(); renderEntries(); }
+    try { await updateSheet(R, "SeriesEntries", b.dataset.e, { Status: b.dataset.to }); refreshSoon(renderEntries); }
     catch (err) { status($("entStatus"), "Failed: " + err.message, "error"); b.disabled = false; }
 });
 ["entClose", "entDone"].forEach(i => $(i).addEventListener("click", () => $("entModal").classList.remove("open")));
@@ -1100,7 +1105,7 @@ async function saveClass() {
     try {
         if (editingClsId) await updateSheet(D, "Classes", editingClsId, data); else await appendSheet(D, "Classes", data);
         status(st, "Class saved.", "success");
-        await refresh(); setTimeout(closeClsModal, 700);
+        refreshSoon(); setTimeout(closeClsModal, 700);
     } catch (e) { status(st, "Error saving: " + e.message, "error"); }
     finally { btn.disabled = false; }
 }
@@ -1113,7 +1118,7 @@ $("clsBody").addEventListener("click", async e => {
     if (clsRegattas(c)) return alert("This class is used by series.");
     if (!confirm(`Permanently delete class "${gv(c, "ClassName")}"?`)) return;
     btn.disabled = true;
-    try { await deleteRow(D, "Classes", id); await refresh(); }
+    try { await deleteRow(D, "Classes", id); refreshSoon(); }
     catch (err) { status($("clsStatus"), "Delete failed: " + err.message, "error"); btn.disabled = false; }
 });
 $("clsSearch").addEventListener("input", renderClasses);

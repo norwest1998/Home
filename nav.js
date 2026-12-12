@@ -71,6 +71,7 @@ const Nav = {
                     <i data-lucide="home" style="width:14px;height:14px;"></i> SMMC Home
                 </a>
             </li>
+            ${sectionsDropdown}
             <li class="nav-item">
                 <span class="nav-link">
                     Domains <i data-lucide="chevron-down" style="width:12px;height:12px;"></i>
@@ -79,7 +80,6 @@ const Nav = {
                     ${DOMAINS.map(d => `<li><a href="${d.href}">${d.label}</a></li>`).join('')}
                 </ul>
             </li>
-            ${sectionsDropdown}
         `;
 
         if (window.lucide) lucide.createIcons();

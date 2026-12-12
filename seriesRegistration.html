@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css">
 <style>
-.series-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:18px; margin:24px 0 40px; }
+.series-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); gap:18px; margin:24px 0 40px; }
 .series-card { padding:20px; display:flex; flex-direction:column; gap:12px; }
 .series-card h3 { font-size:17px; color:var(--foam); margin:0; }
 .series-meta { font-size:12px; color:var(--foam-dim); }
@@ -108,7 +108,7 @@ $("grid").addEventListener("click", async e => {
         else if (confirm("Withdraw this boat from the series?")) await gw({ action: "withdrawSeries", entryId: b.dataset.entry });
         else { b.disabled = false; return; }
         say(b.dataset.act === "enter" ? "Entered." : "Withdrawn.", "success");
-        await load();
+        load().catch(e => console.warn("Refresh failed:", e));   // don't block on the reload
     } catch (err) { say(err.message, "error"); b.disabled = false; }
 });
 

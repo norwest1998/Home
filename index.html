@@ -869,10 +869,28 @@
  
 
   #boatClassFilters {
+    min-width: 0; max-width: 100%;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
   }
+
+  #boatClassFilters .boat-emblem-pill {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    justify-content: center; background: #fff; border: 2px solid var(--glass-border);
+  }
+  #boatClassFilters .boat-emblem-pill .cal-filter-icon {
+    width: 30px; height: 30px; background: none; padding: 0; border-radius: 0; backdrop-filter: none;
+  }
+  #boatClassFilters .boat-emblem-pill:hover { background: #fff; border-color: var(--foam-dim); }
+  #boatClassFilters .boat-emblem-pill.active { background: #fff; border-color: var(--glow); box-shadow: 0 0 0 2px var(--glow); }
+
+  #boatClassFilters .filter-row--classes {
+    flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; min-width: 0; max-width: 100%;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 3px 2px;
+  }
+  #boatClassFilters .filter-row--classes::-webkit-scrollbar { display: none; }
+  #boatClassFilters .boat-emblem-pill { flex: none; }
 
   .filter-row--classes,
   .filter-row--subfilters {
@@ -963,6 +981,14 @@
       border-radius:4px;
       padding:3px;
   }
+
+  /* filters, count and boat rows scroll together; search stays on top */
+  .boat-scroll {
+    max-height: 560px; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .boat-scroll::-webkit-scrollbar { display: none; }
+  .boat-scroll #boatList { max-height: none; overflow: visible; }
 
   #boatList {
     display: flex;
@@ -1291,6 +1317,9 @@
 .md-boat .md-arrow{display:inline-block;transition:transform .2s;font-size:10px;margin-left:6px}
 .md-boat[open] .md-arrow{transform:rotate(180deg)}
 .md-boat .md-grid{padding:0 12px 12px}
+.md-boat summary>span:first-child{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.md-boat-no{font-weight:700;color:var(--foam-dim);min-width:14px}
+.md-sail{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,.35);flex:none}
 .md-new{display:none;margin-top:12px;padding:14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px dashed var(--glass-border)}
 .md-actions{display:flex;gap:8px;margin-top:12px}
 #myDone{text-align:center;padding:24px 8px}
@@ -1330,6 +1359,15 @@
 
     <ul class="nav-links">
       <li class="nav-item">
+        <span class="nav-link">Calendar ▾</span>
+        <ul class="dropdown-menu glass">
+          <li><a href="#annual-calendar">Annual Calendar</a></li>
+          <li><a href="#next-event">Next Event</a></li>
+          <li><a href="#reschedule-event">Reschedule Event</a></li>
+        </ul>
+      </li>
+
+      <li class="nav-item">
         <span class="nav-link">Members ▾</span>
         <ul class="dropdown-menu glass">
           <li><a href="#members-list" onclick="return selectMemberTab('members', true)">Members List</a></li>
@@ -1338,15 +1376,7 @@
           <li><a href="#boat-register">Boat Register</a></li>
           <li><a href="#avg-score-requests">Average Score Requests</a></li>
           <li><a href="#have-your-say">Have Your Say</a></li>
-        </ul>
-      </li>
-
-      <li class="nav-item">
-        <span class="nav-link">Calendar ▾</span>
-        <ul class="dropdown-menu glass">
-          <li><a href="#annual-calendar">Annual Calendar</a></li>
-          <li><a href="#next-event">Next Event</a></li>
-          <li><a href="#reschedule-event">Reschedule Event</a></li>
+          <li id="navElection" hidden><a href="nominations.html">Committee Election</a></li>
         </ul>
       </li>
 
@@ -1688,6 +1718,7 @@
                 <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input class="search-input" type="text" id="boatSearch" placeholder="Search by member, sail no, model…" autocomplete="off">
               </div>
+              <div class="boat-scroll">
               <div class="calendar-filters" id="boatClassFilters"></div>
               <!-- <div class="app-filters">
                 <button class="member-filter-btn" data-boat-filter="active">Active</button>
@@ -1696,6 +1727,7 @@
               <div class="count-chip" id="boatCount"></div>
               <div class="app-list" id="boatList">
                 <div class="empty-state"><div class="spinner"></div><div>Loading boats…</div></div>
+              </div>
               </div>
             </div>
           </div>
@@ -3056,6 +3088,18 @@ function openMemberDrawer(m) {
         document.getElementById('appDrawer').classList.remove('open');
     });
 
+    // Class emblem: insignia from Classes sheet -> local images/classes/<Class>.png -> club logo
+    function classImgTag(c, cls) {
+      const s = EventFilters.classImage(c), local = 'images/classes/' + encodeURIComponent(String(c || '').trim()) + '.png';
+      return `<img class="${cls}" src="${esc(s === DEFAULT_INSIGNIA ? local : s)}" data-local="${esc(local)}" alt="${esc(c)}" title="${esc(c)}" onerror="classImgErr(this)">`;
+    }
+    function classImgErr(img) {
+      const step = +(img.dataset.step || 0); img.dataset.step = step + 1;
+      if (step === 0 && img.getAttribute('src') !== img.dataset.local) img.src = img.dataset.local;
+      else if (step < 2) img.src = DEFAULT_INSIGNIA;
+      else img.onerror = null;
+    }
+
     function renderBoatFilters() {
       const wrap = document.getElementById('boatClassFilters');
       if (!wrap) return;
@@ -3063,9 +3107,8 @@ function openMemberDrawer(m) {
       wrap.innerHTML = `
         <div class="filter-row--classes">
           ${classes.map(c => `
-            <button class="cal-filter-btn ${boatFilters.class===c?'active':''}" data-class="${esc(c)}">
-              <img class="cal-filter-icon" src="${esc(EventFilters.classImage(c))}" alt="${esc(c)}">
-              <span>${esc(c)}</span>
+            <button class="cal-filter-btn boat-emblem-pill ${boatFilters.class===c?'active':''}" data-class="${esc(c)}" title="${esc(c)}" aria-label="${esc(c)}">
+              ${classImgTag(c, 'cal-filter-icon')}
             </button>`).join('')}
         </div>
         <div class="filter-row--subfilters">
@@ -3158,7 +3201,7 @@ function openMemberDrawer(m) {
 
             <div class="app-row-right">
               ${activePill}
-              <img class="boat-class-icon" src="${esc(EventFilters.classImage(boatClass))}" alt="${esc(boatClass)}">
+              ${classImgTag(boatClass, 'boat-class-icon')}
               <i data-lucide="chevron-right" class="boat-chevron"></i>
             </div>
           </div>
@@ -4441,6 +4484,7 @@ function openMemberDrawer(m) {
             <div class="md-sec">
               <div class="md-sec-head"><h3>Registered Boats</h3></div>
               <div id="myBoats"></div>
+              <datalist id="mdColours">${['White','Black','Red','Blue','Navy','Yellow','Orange','Green','Silver','Grey','Pink','Purple'].map(c => `<option value="${c}">`).join('')}</datalist>
               <button type="button" class="btn btn-ghost" id="myAddBoatBtn" onclick="toggleMyNewBoat(true)">➕ Add Another Boat</button>
               <div class="md-new" id="myNewBoat">
                 <h4 style="font-size:14px;margin-bottom:12px">Register New Boat</h4>
@@ -4450,6 +4494,7 @@ function openMemberDrawer(m) {
                   <div class="md-field"><label>Sail No</label><input id="nb_SailNo" placeholder="e.g. 123456"></div>
                   <div class="md-field"><label>Model</label><input id="nb_Model" placeholder="e.g. Standard"></div>
                   <div class="md-field"><label>Hull Registration Number</label><input id="nb_HRN" placeholder="e.g. HRN-9988"></div>
+                  <div class="md-field"><label>Boat Colour</label><input id="nb_Colour" list="mdColours" placeholder="e.g. Red or #ff0000"></div>
                   <label class="md-check full"><input type="checkbox" id="nb_GH"><span>Used in GH?</span></label>
                 </div>
                 <div class="md-actions">
@@ -4475,15 +4520,26 @@ function openMemberDrawer(m) {
         const f = (k, l) => `<div class="md-field"><label>${l}</label><input data-b="${k}" value="${esc(b[k] || '')}"></div>`;
         return `<details class="md-boat" data-id="${esc(b.BoatID)}">
           <summary>
-            <span><span class="badge badge-default">Boat #${i + 1}</span> <strong>${esc(b.Class || 'Unclassed')}</strong>${b.SailNo ? ' • ' + esc(b.SailNo) : ''}</span>
+            <span><span class="md-boat-no">${i + 1}</span>${b.SailNo ? mdSail(b.SailNo, b['Hull Colour']) : ''}<strong>${esc(b.Class || 'Unclassed')}</strong></span>
             <span>${gh ? '<span class="badge badge-affiliate">GH</span> ' : ''}<span class="badge ${act ? 'badge-full' : 'badge-default'}">${act ? 'Active' : 'Inactive'}</span><span class="md-arrow">▼</span></span>
           </summary>
           <div class="md-grid">
             ${f('Class', 'Class')}${f('SailNo', 'Sail No')}${f('Model', 'Model')}${f('HRN', 'Hull Registration Number')}
+            <div class="md-field"><label>Boat Colour</label><input data-b="Hull Colour" list="mdColours" value="${esc(b['Hull Colour'] || '')}" placeholder="e.g. Red or #ff0000"></div>
             <label class="md-check"><input type="checkbox" data-b="GH" ${gh ? 'checked' : ''}><span>Used in GH?</span></label>
             <label class="md-check"><input type="checkbox" data-b="Active" ${act ? 'checked' : ''}><span>Active Boat</span></label>
           </div></details>`;
       }).join('') : '<p style="color:var(--foam-dim);margin-bottom:12px;font-size:13px">No boats registered under your profile.</p>';
+    }
+
+    // Sail number in a circle filled with the boat colour; text picks black/white by luminance
+    function mdSail(sail, colour) {
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.fillStyle = '#fefefe'; ctx.fillStyle = String(colour || 'white').replace(/\s+/g, '').toLowerCase();
+      const hex = ctx.fillStyle;   // normalised #rrggbb (invalid colour leaves #fefefe)
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) || 0);
+      const fg = (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000' : '#fff';
+      return `<span class="md-sail" style="background:${hex};color:${fg}" title="${esc(colour || '')}">${esc(sail)}</span>`;
     }
 
     function toggleMyNewBoat(on) {
@@ -4494,7 +4550,7 @@ function openMemberDrawer(m) {
     async function submitMyBoat() {
       const v = id => document.getElementById(id).value.trim();
       if (!v('nb_Class') && !v('nb_SailNo')) return alert('Please select a Class or provide a Sail Number.');
-      const boat = { Class: v('nb_Class'), SailNo: v('nb_SailNo'), Model: v('nb_Model'), HRN: v('nb_HRN'), GH: document.getElementById('nb_GH').checked };
+      const boat = { Class: v('nb_Class'), SailNo: v('nb_SailNo'), Model: v('nb_Model'), HRN: v('nb_HRN'), 'Hull Colour': v('nb_Colour'), GH: document.getElementById('nb_GH').checked };
       MyProgress.show('Adding New Boat', ['Validating boat details', 'Writing record to Boat Registry', 'Writing audit log entry', 'Refreshing Boat Registry']);
       try {
         await sleep(250); MyProgress.tick(0, 1);
@@ -4502,7 +4558,7 @@ function openMemberDrawer(m) {
         MyProgress.tick(1, 2); await sleep(150); MyProgress.tick(2, 3);
         myData.boats = r.boats; renderMyBoats();
         MyProgress.tick(3);
-        ['nb_Class', 'nb_SailNo', 'nb_Model', 'nb_HRN'].forEach(id => document.getElementById(id).value = '');
+        ['nb_Class', 'nb_SailNo', 'nb_Model', 'nb_HRN', 'nb_Colour'].forEach(id => document.getElementById(id).value = '');
         document.getElementById('nb_GH').checked = false;
         toggleMyNewBoat(false); MyProgress.hide(400);
       } catch (e) { MyProgress.hide(0); alert('Error adding boat: ' + e.message); }
@@ -4557,5 +4613,18 @@ function openMemberDrawer(m) {
   <script>
     document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });
   </script>
+<script>
+  // Members menu: show the Committee Election link only while nominations/voting/review are running
+  (async () => {
+    try {
+      const r = await fetch("https://script.google.com/macros/s/AKfycbwRHXQLc8xvCAkML6tF5utVQDlz_VineYKjsJPT-ZiKbEIPdLTPqhCg6A5191hgtUI0hA/exec",
+        { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "status" }) });
+      const d = await r.json(), li = document.getElementById("navElection");
+      if (!li || !["NOMINATIONS", "VOTING", "REVIEW"].includes(d.phase)) return;
+      li.querySelector("a").textContent = (d.phase === "NOMINATIONS" ? "Committee Nominations " : d.phase === "VOTING" ? "Committee Voting " : "Committee Election ") + d.season;
+      li.hidden = false;
+    } catch (_) {}
+  })();
+</script>
 </body>
 </html>

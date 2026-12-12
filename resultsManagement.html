@@ -198,6 +198,10 @@ table.scoresheet { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .modal-meta-grid {
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
 }
+@media (max-width: 600px) {
+    .result-row { grid-template-columns: 44px 1fr; }
+    .result-row > :nth-child(n+3) { grid-column: 2; }
+}
 @media (max-width: 600px) { .modal-meta-grid { grid-template-columns: repeat(3, 1fr); } }
 .modal-meta-item {
     background: var(--glass-fill); border: 1px solid var(--glass-border);
@@ -1143,9 +1147,8 @@ async function cancelEvent(hexKey, btn) {
     btn.innerHTML = '<span class="spinner" style="margin:0"></span>';
     try {
         await updateSheet(DOMAIN.calendar, "Event Data", hexKey, { "Results": "Cancelled" });
-        await loadCalendarEvents();                    // Event Data is cached in memory
-        await loadOutstanding();
         showMsg('outstandingMsg', 'Event cancelled.', false);
+        inBackground(loadCalendarEvents().then(loadOutstanding));   // Event Data is cached in memory
     } catch (err) {
         btn.disabled = false; btn.innerHTML = orig;
         if (window.lucide) lucide.createIcons();
