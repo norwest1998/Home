@@ -159,7 +159,7 @@ const AuditLog = {
         }
         if (q) {
             entries = entries.filter(e =>
-                ['memberName','action','domain','sheet','field','before','after']
+                ['memberName','action','hexCode','domain','sheet','field','before','after']
                 .some(k => String(e[k] || '').toLowerCase().includes(q))
             );
         }
@@ -176,6 +176,7 @@ const AuditLog = {
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.domain)}</td>
                 <td style="font-size:11px;color:var(--foam-dim);">${escapeHtml(e.sheet)}</td>
                 <td>${escapeHtml(e.action)}</td>
+                <td style="font-size:11px;font-family:monospace;color:var(--foam-dim);">${escapeHtml(e.hexCode)}</td>
                 <td>${escapeHtml(e.field)}</td>
                 <!-- Pass the full entry object 'e' here instead of just before/after -->
                 <td>${this._valTabs(e, isError, uid)}</td>
