@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --blue:#009FE3; --blue-dark:#0077B6; --navy:#0B3C5D; --tint:#E8F6FD; --bg:#F2F7FA; --card:#fff; --line:#D8E5ED; --ink:#16303F; --muted:#5F7788;
+          --ok:#1E8E5A; --warn:#D9A100; --org:#E07B1A; --err:#C0392B; --radius:12px; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; font-size:13px; color:var(--ink); background:var(--bg); display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; align-items:center; gap:14px; padding:12px 20px; background:linear-gradient(120deg,var(--navy) 0%,var(--blue-dark) 55%,var(--blue) 100%); color:#fff; flex:0 0 auto; }
+  .logo-tile { width:50px; height:50px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .logo-tile img { width:42px; height:auto; display:block; }
+  .titles { flex:1; min-width:0; } .titles h1 { margin:0; font-size:18px; font-weight:600; } .titles p { margin:2px 0 0; font-size:12px; opacity:.85; }
+  .hbtn { background:rgba(255,255,255,.16); border:0; color:#fff; padding:7px 12px; border-radius:8px; cursor:pointer; font-size:12px; }
+  .hbtn:hover { background:rgba(255,255,255,.3); }
+  select, input[type=number], input[type=text] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  header select { background:rgba(255,255,255,.95); }
+  nav { display:flex; gap:2px; padding:0 14px; background:#fff; border-bottom:1px solid var(--line); flex:0 0 auto; overflow-x:auto; }
+  nav button { border:0; background:none; padding:11px 13px; font:inherit; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+  nav button.active { color:var(--blue-dark); border-bottom-color:var(--blue); }
+  main { flex:1; overflow-y:auto; padding:16px 20px 30px; }
+  .tab { display:none; } .tab.active { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; }
+  .card h2 { margin:0 0 4px; font-size:14px; color:var(--navy); } .sub { color:var(--muted); font-size:12px; margin-bottom:10px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:14px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; }
+  .kpi b { display:block; font-size:22px; color:var(--navy); } .kpi span { color:var(--muted); font-size:11.5px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media(max-width:900px){ .grid2 { grid-template-columns:1fr; } }
+  .bars .row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+  .bars .lab { flex:0 0 130px; font-size:12px; color:var(--muted); text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bars .track { flex:1; background:var(--tint); border-radius:6px; height:18px; position:relative; }
+  .bars .fill { height:100%; border-radius:6px; background:linear-gradient(90deg,var(--blue),var(--blue-dark)); min-width:2px; }
+  .bars .val { flex:0 0 70px; font-size:12px; font-weight:600; }
+  .vbars { display:flex; align-items:flex-end; gap:3px; height:110px; padding-top:6px; }
+  .vbars .c { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; }
+  .vbars .b { width:100%; background:linear-gradient(180deg,var(--blue),var(--blue-dark)); border-radius:4px 4px 0 0; min-height:1px; }
+  .vlabels { display:flex; gap:3px; font-size:10px; color:var(--muted); } .vlabels div { flex:1; text-align:center; }
+  .ctl { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { border:0; background:#fff; padding:6px 12px; font:inherit; cursor:pointer; color:var(--muted); font-weight:600; }
+  .seg button.on { background:var(--blue); color:#fff; }
+  .slidewrap { flex:1 1 380px; min-width:260px; }
+  .slidewrap .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:2px; }
+  .slidewrap .big { font-size:18px; font-weight:700; color:var(--navy); }
+  input[type=range] { width:100%; accent-color:var(--blue); margin:6px 0 0; }
+  .ticks { position:relative; height:16px; font-size:10.5px; color:var(--muted); } .ticks span { position:absolute; transform:translateX(-50%); }
+  .count { font-weight:600; color:var(--blue-dark); margin:2px 0 10px; }
+  table { width:100%; border-collapse:collapse; } th, td { padding:7px 9px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); cursor:pointer; white-space:nowrap; position:sticky; top:-16px; background:#fff; }
+  th.sorted::after { content:' \25BE'; } th.sorted.asc::after { content:' \25B4'; }
+  tr.click { cursor:pointer; } tr.click:hover { background:var(--tint); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+  .h1 { background:#DDF3E8; color:#17724A; } .h2 { background:#FFF3CC; color:#8A6A00; } .h3 { background:#FFE2C7; color:#A65200; } .h4 { background:#FADBD8; color:#A5281B; } .h0 { background:#EEF2F5; color:var(--muted); }
+  .small { font-size:11.5px; color:var(--muted); } .empty { padding:22px; text-align:center; color:var(--muted); }
+  .note { background:#FFF9E6; border:1px solid #F0DFA0; color:#7A5F00; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:12px; }
+  .heat { display:grid; grid-template-columns:90px repeat(4,1fr); gap:4px; } .heat div { padding:9px 6px; text-align:center; border-radius:6px; font-size:12px; }
+  .heat .hd { color:var(--muted); font-weight:600; background:none; padding:4px; }
+  #ov { position:fixed; inset:0; background:rgba(11,60,93,.45); display:none; align-items:center; justify-content:center; z-index:9; }
+  #ov.show { display:flex; }
+  #ovBox { background:#fff; width:min(920px,94vw); max-height:92vh; overflow:auto; border-radius:14px; padding:18px 20px; }
+  #ovBox h3 { margin:0 0 2px; color:var(--navy); font-size:16px; }
+  .kv { display:grid; grid-template-columns:110px 1fr; gap:4px 12px; margin:10px 0; } .kv dt { color:var(--muted); font-weight:600; } .kv dd { margin:0; word-break:break-word; }
+  iframe.body { width:100%; height:260px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  a { color:var(--blue-dark); }
+  .x { float:right; border:0; background:var(--tint); border-radius:8px; padding:6px 12px; cursor:pointer; font-weight:600; color:var(--blue-dark); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo-tile"><img src="data:image/jpeg;base64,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" alt=""></div>
+  <div class="titles"><h1>Analytics Dashboard</h1><p id="stamp">Loading…</p></div>
+  <select id="scope" onchange="renderAll()"></select>
+  <button class="hbtn" onclick="checkNow()">Check replies now</button>
+  <button class="hbtn" onclick="load()">Refresh</button>
+</header>
+<nav id="nav"></nav>
+<main>
+  <div class="tab" id="t_ov"></div><div class="tab" id="t_rs"></div><div class="tab" id="t_op"></div><div class="tab" id="t_sr"></div>
+  <div class="tab" id="t_tp"></div><div class="tab" id="t_cl"></div><div class="tab" id="t_tm"></div><div class="tab" id="t_lk"></div>
+</main>
+<div id="ov" onclick="if(event.target===this)closeOv()"><div id="ovBox"></div></div>
+
+<script>
+const HR = 3600000, DAY = 24;
+const $ = id => document.getElementById(id);
+const TABS = [['ov','Overview'],['rs','Reply speed'],['op','Open speed'],['sr','Opened, no reply'],['tp','Topics'],['cl','Clubs & roles'],['tm','Timing'],['lk','Lookup']];
+let D = null, cur = 'ov';
+const S = { rs:{mode:'slow',pos:500,never:true,min:1}, op:{mode:'slow',pos:500,never:true,min:1}, sr:{min:1,strict:false}, tp:{metric:'open',group:'title'}, tm:{metric:'reply'}, lk:{q:''} };
+const sortState = {};
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function mean(a){ return a.length ? a.reduce((x,y)=>x+y,0)/a.length : null; }
+function median(a){ if(!a.length) return null; const s=a.slice().sort((x,y)=>x-y), n=s.length; return n%2 ? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2; }
+function fmtH(h){ if(h==null||isNaN(h)) return '\u2014'; if(h<1) return Math.max(1,Math.round(h*60))+' min'; if(h<48) return (Math.round(h*10)/10)+' h'; return (Math.round(h/24*10)/10)+' d'; }
+function fmtD(ms){ if(!ms) return '\u2014'; const d=new Date(ms); return d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+function pct(a,b){ return b ? Math.round(a/b*100)+'%' : '\u2014'; }
+function heat(h){ if(h==null) return 'h0'; return h<24?'h1':h<72?'h2':h<168?'h3':'h4'; }
+function pill(h,txt){ return '<span class="pill '+heat(h)+'">'+esc(txt||fmtH(h))+'</span>'; }
+function showError(e){ $('t_'+cur).innerHTML='<div class="note">'+esc(e&&e.message?e.message:e)+'</div>'; }
+
+/* ---------- data ---------- */
+function scoped(){
+  const v=$('scope').value, now=Date.now();
+  return D.emails.filter(e => v==='all' || (v==='30'&&now-e.sent<30*864e5) || (v==='90'&&now-e.sent<90*864e5) || e.b===v);
+}
+function people(list){
+  const m={};
+  list.forEach(e=>{
+    const k=e.email||e.name;
+    const p=m[k]||(m[k]={key:k,email:e.email,name:e.name,club:e.club,role:e.role,latest:0,sent:0,expSent:0,opened:0,replied:0,openH:[],replyH:[],unans:0,opens:0,lastOpen:0,mails:[]});
+    if(e.sent>=p.latest){p.latest=e.sent;p.name=e.name||p.name;p.club=e.club;p.role=e.role;}
+    p.sent++; if(e.x!==false) p.expSent++; p.mails.push(e); p.opens+=e.opens;
+    if(e.opened){p.opened++;p.openH.push(Math.max(0,(e.opened-e.sent)/HR));p.lastOpen=Math.max(p.lastOpen,e.opened);}
+    if(e.x!==false){ if(e.reply){p.replied++;p.replyH.push(Math.max(0,(e.reply-e.sent)/HR));} else if(e.opened) p.unans++; }
+  });
+  return Object.values(m).map(p=>{p.avgReply=mean(p.replyH);p.medReply=median(p.replyH);p.avgOpen=mean(p.openH);
+    p.fast=p.replyH.length?Math.min.apply(null,p.replyH):null;p.slow=p.replyH.length?Math.max.apply(null,p.replyH):null;return p;});
+}
+function stats(list){
+  const openH=[],replyH=[]; let o=0,r=0,x=0;
+  list.forEach(e=>{ if(e.x!==false) x++; if(e.opened){o++;openH.push(Math.max(0,(e.opened-e.sent)/HR));} if(e.x!==false&&e.reply){r++;replyH.push(Math.max(0,(e.reply-e.sent)/HR));} });
+  return {sent:list.length,exp:x,opened:o,replied:r,medOpen:median(openH),medReply:median(replyH),avgOpen:mean(openH),avgReply:mean(replyH)};
+}
+
+/* ---------- table helper ---------- */
+function table(id, cols, rows, onRow, defSort){
+  const st=sortState[id]||(sortState[id]=Object.assign({col:0,dir:-1},defSort||{}));
+  const c=cols[st.col]; 
+  rows=rows.slice().sort((a,b)=>{ let x=c.sort(a),y=c.sort(b); if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1; return (x<y?-1:x>y?1:0)*st.dir; });
+  let h='<table><thead><tr>'+cols.map((k,i)=>'<th class="'+(i===st.col?'sorted'+(st.dir>0?' asc':''):'')+'" onclick="sortBy(\''+id+'\','+i+')">'+esc(k.label)+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach((r,i)=>{ h+='<tr'+(onRow?' class="click" onclick="'+onRow+'(\''+esc(String(r._id!=null?r._id:i)).replace(/'/g,"\\'")+'\')"':'')+'>'+cols.map(k=>'<td>'+k.html(r)+'</td>').join('')+'</tr>'; });
+  return h+'</tbody></table>';
+}
+function sortBy(id,i){ const s=sortState[id]; if(s.col===i) s.dir*=-1; else {s.col=i;s.dir=-1;} renderAll(true); }
+function bars(rows,fmt){ const mx=Math.max.apply(null,rows.map(r=>r.v||0).concat([1e-9])); return '<div class="bars">'+rows.map(r=>'<div class="row"><div class="lab" title="'+esc(r.l)+'">'+esc(r.l)+'</div><div class="track"><div class="fill" style="width:'+Math.max(1,(r.v||0)/mx*100)+'%"></div></div><div class="val">'+(fmt?fmt(r):esc(r.v))+'</div></div>').join('')+'</div>'; }
+function vbars(vals,labels){ const mx=Math.max.apply(null,vals.concat([1])); return '<div class="vbars">'+vals.map((v,i)=>'<div class="c" title="'+esc(labels[i])+': '+v+'"><div class="b" style="height:'+(v/mx*100)+'%"></div></div>').join('')+'</div><div class="vlabels">'+labels.map(l=>'<div>'+esc(l)+'</div>').join('')+'</div>'; }
+
+/* ---------- shell ---------- */
+function buildShell(){
+  $('nav').innerHTML=TABS.map(t=>'<button id="nb_'+t[0]+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('');
+  const opts=[['all','All campaigns'],['30','Last 30 days'],['90','Last 90 days']].concat(D.campaigns.map(c=>[c.b,c.title+' ('+new Date(c.sent).toLocaleDateString()+')']));
+  const prev=$('scope').value||'all';
+  $('scope').innerHTML=opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join('');
+  $('scope').value=opts.some(o=>o[0]===prev)?prev:'all';
+}
+function go(t){ cur=t; renderAll(); }
+function renderAll(keep){
+  if(!D) return;
+  TABS.forEach(t=>{ $('t_'+t[0]).classList.toggle('active',t[0]===cur); $('nb_'+t[0]).classList.toggle('active',t[0]===cur); });
+  const list=scoped();
+  $('stamp').textContent=list.length+' tracked emails \u00B7 updated '+new Date(D.generated).toLocaleString();
+  if(!D.emails.length){ $('t_'+cur).innerHTML='<div class="empty">No campaigns have been sent yet. Once you send one, its opens and replies will appear here.</div>'; return; }
+  const P=people(list);
+  ({ov:rOverview,rs:()=>rSlider('rs',P),op:()=>rSlider('op',P),sr:()=>rSilent(P),tp:()=>rTopics(list),cl:()=>rClubs(list),tm:()=>rTiming(list),lk:()=>rLookup(P)})[cur](P,list);
+}
+function load(){
+  $('stamp').textContent='Loading\u2026';
+  google.script.run.withSuccessHandler(d=>{D=d;buildShell();renderAll();}).withFailureHandler(showError).getAnalyticsData();
+}
+function checkNow(){
+  $('stamp').textContent='Checking Gmail for replies\u2026';
+  google.script.run.withSuccessHandler(load).withFailureHandler(showError).checkRepliesAndOpens();
+}
+
+/* ---------- overview ---------- */
+function rOverview(P,list){
+  const s=stats(list), el=$('t_ov');
+  const openBins=[['<1h',0,1],['1\u20134h',1,4],['4\u201324h',4,24],['1\u20133d',24,72],['3\u20137d',72,168],['1\u20132w',168,336],['2w+',336,1e9]];
+  const bin=arr=>openBins.map(b=>arr.filter(h=>h>=b[1]&&h<b[2]).length);
+  const oh=list.filter(e=>e.opened).map(e=>Math.max(0,(e.opened-e.sent)/HR)), rh=list.filter(e=>e.x!==false&&e.reply).map(e=>Math.max(0,(e.reply-e.sent)/HR));
+  const now=Date.now(); const chase=[];
+  P.forEach(p=>p.mails.forEach(e=>{ if(e.reply||e.x===false) return; const age=(now-e.sent)/HR; const exp=p.medReply;
+    const over = exp!=null ? (age>Math.max(24,exp*1.5)) : age>168; if(over) chase.push({p:p,e:e,age:age,exp:exp,ratio:exp?age/exp:age/168}); }));
+  chase.sort((a,b)=>b.ratio-a.ratio);
+  const camp=D.campaigns.slice(0,12).reverse().map(c=>{const l=D.emails.filter(e=>e.b===c.b&&e.x!==false);return {l:c.title+(l.length?'':' (no reply expected)'),v:l.filter(e=>e.reply).length/(l.length||1)*100,n:l.length,r:l.filter(e=>e.reply).length};});
+  el.innerHTML=
+   (D.hasWebApp?'':'<div class="note">No Web App URL is set, so opens are not being tracked. Replies still are. Set it under Settings to record opens.</div>')+
+   '<div class="kpis">'+
+   [['Emails sent',s.sent],['Open rate',pct(s.opened,s.sent)],['Reply rate',pct(s.replied,s.exp)],['Median time to open',fmtH(s.medOpen)],['Median time to reply',fmtH(s.medReply)],['Average time to reply',fmtH(s.avgReply)],['Awaiting reply',s.exp-s.replied],['Opened, no reply',list.filter(e=>e.x!==false&&e.opened&&!e.reply).length],['Never opened',s.sent-s.opened]]
+     .map(k=>'<div class="kpi"><b>'+k[1]+'</b><span>'+k[0]+'</span></div>').join('')+'</div>'+
+   '<div class="grid2"><div class="card"><h2>How long until people open</h2><div class="sub">Share of opened emails by time after sending</div>'+vbars(bin(oh),openBins.map(b=>b[0]))+'</div>'+
+   '<div class="card"><h2>How long until people reply</h2><div class="sub">Share of replies by time after sending</div>'+vbars(bin(rh),openBins.map(b=>b[0]))+'</div></div>'+
+   '<div class="card"><h2>Reply rate by campaign</h2><div class="sub">Most recent 12, oldest first. Counts only emails where a reply was expected.</div>'+bars(camp,r=>Math.round(r.v)+'% ('+r.r+'/'+r.n+')')+'</div>'+
+   '<div class="card"><h2>Worth chasing</h2><div class="sub">Unanswered emails that have waited 1.5\u00D7 longer than that person\u2019s usual reply time (or over 7 days if they have no reply history).</div>'+
+   (chase.length?table('chase',[
+     {label:'Recipient',html:r=>esc(r.p.name)+'<div class="small">'+esc(r.p.club)+'</div>',sort:r=>r.p.name},
+     {label:'Campaign',html:r=>esc((D.campaigns.filter(c=>c.b===r.e.b)[0]||{}).title||r.e.b),sort:r=>r.e.b},
+     {label:'Waiting',html:r=>pill(r.age),sort:r=>r.age},
+     {label:'Usually replies in',html:r=>r.exp!=null?fmtH(r.exp):'<span class="small">no history</span>',sort:r=>r.exp},
+     {label:'Opened?',html:r=>r.e.opened?'Yes, '+fmtD(r.e.opened):'<span class="small">Not recorded</span>',sort:r=>r.e.opened?1:0}
+   ],chase.slice(0,15).map((c,i)=>Object.assign({_id:i},c)),null,{col:2,dir:-1}):'<div class="empty">Nothing overdue right now.</div>')+'</div>';
+}
+
+/* ---------- sliders: reply speed & open speed ---------- */
+const TICKS=[1,6,24,72,168,336,720,2160];
+function posToH(pos,maxH){ return 0.25*Math.pow(maxH/0.25,pos/1000); }
+function hToPos(h,maxH){ return 1000*Math.log(h/0.25)/Math.log(maxH/0.25); }
+function rSlider(id,P){
+  const st=S[id], isReply=id==='rs', key=isReply?'avgReply':'avgOpen', never=isReply?'never replied':'never opened';
+  const vals=P.map(p=>p[key]).filter(v=>v!=null); const maxH=Math.max(48,Math.ceil(Math.max.apply(null,vals.concat([0]))*1.1));
+  const el=$('t_'+id);
+  if(!el.dataset.built||el.dataset.built!==String(maxH)){
+    el.dataset.built=maxH;
+    el.innerHTML=
+     (isReply?'':'<div class="note">Opens are detected by a tiny tracking image. Some mail apps pre-load or block images, so open times are a guide, not a certainty.</div>')+
+     '<div class="card"><h2>'+(isReply?'Reply speed: who is slow to respond?':'Open speed: who is slow to open?')+'</h2>'+
+     '<div class="sub">Drag the slider. People appear or drop off as the threshold moves.</div><div class="ctl">'+
+     '<div class="seg"><button id="'+id+'_slow" onclick="setMode(\''+id+'\',\'slow\')">Slower than</button><button id="'+id+'_fast" onclick="setMode(\''+id+'\',\'fast\')">Faster than</button></div>'+
+     '<div class="slidewrap"><div class="top"><span class="small" id="'+id+'_dir"></span><span class="big" id="'+id+'_val"></span></div>'+
+     '<input type="range" min="0" max="1000" id="'+id+'_rng" oninput="S.'+id+'.pos=+this.value;drawSlider(\''+id+'\')">'+
+     '<div class="ticks" id="'+id+'_ticks"></div></div>'+
+     '<label id="'+id+'_nl"><input type="checkbox" id="'+id+'_never" onchange="S.'+id+'.never=this.checked;drawSlider(\''+id+'\')"> Include people who '+never+'</label>'+
+     '<label>Min emails sent <input type="number" min="1" max="50" style="width:56px" id="'+id+'_min" onchange="S.'+id+'.min=Math.max(1,+this.value||1);drawSlider(\''+id+'\')"></label></div></div>'+
+     '<div class="card"><div class="count" id="'+id+'_cnt"></div><div id="'+id+'_tbl"></div></div>';
+    $(id+'_rng').value=st.pos; $(id+'_never').checked=st.never; $(id+'_min').value=st.min;
+    $(id+'_ticks').innerHTML=TICKS.filter(h=>h<=maxH).map(h=>'<span style="left:'+(hToPos(h,maxH)/10)+'%">'+fmtH(h)+'</span>').join('');
+  }
+  el._P=P; el._maxH=maxH; drawSlider(id);
+}
+function setMode(id,m){ S[id].mode=m; drawSlider(id); }
+function drawSlider(id){
+  const el=$('t_'+id), P=el._P, maxH=el._maxH, st=S[id], isReply=id==='rs', key=isReply?'avgReply':'avgOpen';
+  const th=posToH(st.pos,maxH), slow=st.mode==='slow';
+  $(id+'_slow').classList.toggle('on',slow); $(id+'_fast').classList.toggle('on',!slow);
+  $(id+'_nl').style.display=slow?'':'none';
+  $(id+'_val').textContent=(slow?'\u2265 ':'\u2264 ')+fmtH(th);
+  $(id+'_dir').textContent=slow?'Average '+(isReply?'reply':'open')+' time at least':'Average '+(isReply?'reply':'open')+' time at most';
+  let rows=P.filter(p=>p.sent>=st.min&&(!isReply||p.expSent>0)).filter(p=>{ const v=p[key];
+    if(v==null) return slow && st.never && (isReply? (p.expSent>0&&p.replied===0) : p.opened===0);
+    return slow ? v>=th : v<=th; });
+  $(id+'_cnt').textContent=rows.length+' of '+P.filter(p=>p.sent>=st.min&&(!isReply||p.expSent>0)).length+' people'+(isReply?' (emails where a reply was expected)':'');
+  const cols=[
+    {label:'Name',html:r=>'<b>'+esc(r.name||r.email)+'</b><div class="small">'+esc(r.email)+'</div>',sort:r=>(r.name||'').toLowerCase()},
+    {label:'Club',html:r=>esc(r.club)+'<div class="small">'+esc(r.role)+'</div>',sort:r=>r.club},
+    {label:isReply?'Avg reply':'Avg open',html:r=>r[key]==null?'<span class="pill h4">'+(isReply?'Never replied':'Never opened')+'</span>':pill(r[key]),sort:r=>r[key]==null?(slow?1e9:-1):r[key]},
+    {label:isReply?'Median reply':'Median open',html:r=>fmtH(isReply?r.medReply:median(r.openH)),sort:r=>isReply?r.medReply:median(r.openH)},
+    {label:'Fastest / slowest',html:r=>{const a=isReply?r.replyH:r.openH; return a.length?fmtH(Math.min.apply(null,a))+' / '+fmtH(Math.max.apply(null,a)):'\u2014';},sort:r=>0},
+    {label:isReply?'Reply expected':'Sent',html:r=>isReply?r.expSent:r.sent,sort:r=>isReply?r.expSent:r.sent},
+    {label:isReply?'Replied':'Opened',html:r=>(isReply?r.replied:r.opened)+' ('+pct(isReply?r.replied:r.opened,isReply?r.expSent:r.sent)+')',sort:r=>isReply?r.replied/(r.expSent||1):r.opened/r.sent}
+  ];
+  $(id+'_tbl').innerHTML=rows.length?table(id+'T',cols,rows.map((r,i)=>Object.assign({_id:r.key},r)),'openPerson',{col:2,dir:slow?-1:1}):'<div class="empty">Nobody in this range.</div>';
+}
+
+/* ---------- opened, no reply ---------- */
+function rSilent(P){
+  const st=S.sr, el=$('t_sr'), mx=Math.max(1,Math.max.apply(null,P.map(p=>p.unans)));
+  if(!el.dataset.b){ el.dataset.b=1;
+    el.innerHTML='<div class="note">An open means the tracking image loaded. It does not prove the message was read, and people who reply without loading images will not show an open.</div>'+
+    '<div class="card"><h2>Opened but never answered</h2><div class="sub">People who opened emails from you and did not reply.</div><div class="ctl">'+
+    '<div class="slidewrap"><div class="top"><span class="small">Unanswered opened emails, at least</span><span class="big" id="sr_val"></span></div><input type="range" id="sr_rng" min="1" max="'+mx+'" value="'+st.min+'" oninput="S.sr.min=+this.value;drawSilent()"></div>'+
+    '<label><input type="checkbox" id="sr_strict" onchange="S.sr.strict=this.checked;drawSilent()"> Only people who have never replied to anything</label></div></div>'+
+    '<div class="card"><div class="count" id="sr_cnt"></div><div id="sr_tbl"></div></div>'; }
+  $('sr_rng').max=mx; el._P=P; drawSilent();
+}
+function drawSilent(){
+  const P=$('t_sr')._P, st=S.sr; $('sr_val').textContent='\u2265 '+st.min;
+  const rows=P.filter(p=>p.unans>=st.min&&(!st.strict||p.replied===0));
+  $('sr_cnt').textContent=rows.length+' people';
+  $('sr_tbl').innerHTML=rows.length?table('srT',[
+    {label:'Name',html:r=>'<b>'+esc(r.name||r.email)+'</b><div class="small">'+esc(r.email)+'</div>',sort:r=>(r.name||'').toLowerCase()},
+    {label:'Club',html:r=>esc(r.club)+'<div class="small">'+esc(r.role)+'</div>',sort:r=>r.club},
+    {label:'Opened, no reply',html:r=>'<span class="pill '+(r.unans>=3?'h4':r.unans>=2?'h3':'h2')+'">'+r.unans+'</span>',sort:r=>r.unans},
+    {label:'Total opens',html:r=>r.opens+(r.opens>r.opened?' <span class="small">(re-read)</span>':''),sort:r=>r.opens},
+    {label:'Replied to',html:r=>r.replied+' of '+r.expSent,sort:r=>r.replied/(r.expSent||1)},
+    {label:'Last opened',html:r=>fmtD(r.lastOpen),sort:r=>r.lastOpen}
+  ],rows.map(r=>Object.assign({_id:r.key},r)),'openPerson',{col:2,dir:-1}):'<div class="empty">Nobody matches.</div>';
+}
+
+/* ---------- topics ---------- */
+function topicGroups(list){
+  const g={};
+  list.forEach(e=>{ const c=D.campaigns.filter(c=>c.b===e.b)[0]||{}; const k=S.tp.group==='template'?(c.template||'(no template recorded)'):(c.title||e.b);
+    (g[k]||(g[k]={name:k,list:[],batches:{}})).list.push(e); g[k].batches[e.b]=1; }); 
+  return Object.values(g).map(t=>Object.assign(t,stats(t.list),{n:Object.keys(t.batches).length,_id:Object.keys(t.batches)[0]}));
+}
+function rTopics(list){
+  const st=S.tp, T=topicGroups(list), key=st.metric==='open'?'medOpen':'medReply', cnt=st.metric==='open'?'opened':'replied';
+  const ok=T.filter(t=>t[key]!=null).sort((a,b)=>a[key]-b[key]);
+  const top=ok.slice(0,5).map(t=>({l:t.name,v:t[key]})), bot=ok.slice(-5).reverse().map(t=>({l:t.name,v:t[key]}));
+  $('t_tp').innerHTML=
+   '<div class="card"><div class="ctl"><div class="seg"><button class="'+(st.metric==='open'?'on':'')+'" onclick="S.tp.metric=\'open\';renderAll()">Time to open</button><button class="'+(st.metric==='reply'?'on':'')+'" onclick="S.tp.metric=\'reply\';renderAll()">Time to reply</button></div>'+
+   '<div class="seg"><button class="'+(st.group==='title'?'on':'')+'" onclick="S.tp.group=\'title\';renderAll()">By campaign</button><button class="'+(st.group==='template'?'on':'')+'" onclick="S.tp.group=\'template\';renderAll()">By template</button></div>'+
+   '<span class="small">Median time, so one very slow person does not skew the result. Click a row to see what was sent.</span></div></div>'+
+   '<div class="grid2"><div class="card"><h2>Quickest '+(st.metric==='open'?'opened':'answered')+'</h2>'+(top.length?bars(top,r=>fmtH(r.v)):'<div class="empty">Not enough data</div>')+'</div>'+
+   '<div class="card"><h2>Slowest '+(st.metric==='open'?'opened':'answered')+'</h2>'+(bot.length?bars(bot,r=>fmtH(r.v)):'<div class="empty">Not enough data</div>')+'</div></div>'+
+   '<div class="card"><h2>All topics</h2>'+table('tpT',[
+     {label:'Topic',html:r=>'<b>'+esc(r.name)+'</b>'+(r.n>1?'<div class="small">'+r.n+' campaigns</div>':''),sort:r=>r.name.toLowerCase()},
+     {label:'Sent',html:r=>r.sent,sort:r=>r.sent},
+     {label:'Open rate',html:r=>pct(r.opened,r.sent),sort:r=>r.opened/r.sent},
+     {label:'Median open',html:r=>pill(r.medOpen),sort:r=>r.medOpen},
+     {label:'Reply rate',html:r=>r.exp?pct(r.replied,r.exp):'<span class="small">Not expected</span>',sort:r=>r.exp?r.replied/r.exp:null},
+     {label:'Median reply',html:r=>pill(r.medReply),sort:r=>r.medReply}
+   ],T,'openCampaign',{col:1,dir:-1})+'</div>';
+}
+
+/* ---------- clubs & roles ---------- */
+function group(list,fn){ const g={}; list.forEach(e=>{const k=fn(e)||'(none)';(g[k]||(g[k]=[])).push(e);}); return Object.keys(g).map(k=>Object.assign({name:k},stats(g[k]))); }
+function rClubs(list){
+  const mk=(id,rows,label)=>'<div class="card"><h2>'+label+'</h2>'+table(id,[
+    {label:label.split(' ')[0],html:r=>'<b>'+esc(r.name)+'</b>',sort:r=>r.name.toLowerCase()},
+    {label:'Sent',html:r=>r.sent,sort:r=>r.sent},
+    {label:'Open rate',html:r=>pct(r.opened,r.sent),sort:r=>r.opened/r.sent},
+    {label:'Reply rate',html:r=>pct(r.replied,r.exp),sort:r=>r.exp?r.replied/r.exp:null},
+    {label:'Median reply',html:r=>pill(r.medReply),sort:r=>r.medReply},
+    {label:'Avg reply',html:r=>fmtH(r.avgReply),sort:r=>r.avgReply}],rows,null,{col:3,dir:1})+'</div>';
+  $('t_cl').innerHTML=mk('clT',group(list,e=>e.club),'Clubs: how responsive is each club?')+mk('rlT',group(list,e=>e.role),'Roles: who replies, President or Treasurer?');
+}
+
+/* ---------- timing ---------- */
+const BLOCKS=[['Morning',5,12],['Afternoon',12,17],['Evening',17,22],['Night',22,29]], DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function blockOf(h){ if(h<5) h+=24; for(let i=0;i<4;i++) if(h>=BLOCKS[i][1]&&h<BLOCKS[i][2]) return i; return 3; }
+function dowOf(d){ return (d.getDay()+6)%7; }
+function rTiming(list){
+  const m=S.tm.metric, cells={}; 
+  list.forEach(e=>{ const d=new Date(e.sent), k=dowOf(d)+'|'+blockOf(d.getHours()); const c=cells[k]||(cells[k]={n:0,x:0,o:0,r:0,rh:[]}); c.n++; if(e.x!==false)c.x++; if(e.opened)c.o++; if(e.x!==false&&e.reply){c.r++;c.rh.push((e.reply-e.sent)/HR);} });
+  let h='<div class="heat"><div class="hd"></div>'+BLOCKS.map(b=>'<div class="hd">'+b[0]+'</div>').join('');
+  const val=c=>!c?null:m==='open'?c.o/c.n:m==='reply'?(c.x?c.r/c.x:null):median(c.rh);
+  const all=Object.values(cells).map(val).filter(v=>v!=null), mx=Math.max.apply(null,all.concat([1e-9])), mn=Math.min.apply(null,all.concat([1e9]));
+  DOW.forEach((dn,di)=>{ h+='<div class="hd" style="text-align:right">'+dn+'</div>'; BLOCKS.forEach((b,bi)=>{ const c=cells[di+'|'+bi], v=val(c);
+    if(!c||v==null){h+='<div style="background:#F4F7F9;color:#B0BEC8">'+(c?'n='+c.n:'\u2014')+'</div>';return;}
+    let t=mx===mn?.5:(v-mn)/(mx-mn); if(m==='time') t=1-t; 
+    h+='<div style="background:rgba(0,159,227,'+(0.12+0.7*t)+');color:'+(t>.6?'#fff':'#16303F')+'"><b>'+(m==='time'?fmtH(v):Math.round(v*100)+'%')+'</b><div style="font-size:10.5px;opacity:.85">n='+c.n+'</div></div>'; }); });
+  h+='</div>';
+  const oh=new Array(24).fill(0), rp=new Array(24).fill(0);
+  list.forEach(e=>{ if(e.opened) oh[new Date(e.opened).getHours()]++; if(e.x!==false&&e.reply) rp[new Date(e.reply).getHours()]++; });
+  const hl=[...Array(24).keys()].map(i=>i%3===0?String(i):'');
+  $('t_tm').innerHTML='<div class="card"><h2>Best time to send</h2><div class="sub">When you sent the email, in your local time, and how it performed. Small samples (n) are noisy.</div><div class="ctl"><div class="seg">'+
+   [['open','Open rate'],['reply','Reply rate'],['time','Median reply time']].map(x=>'<button class="'+(m===x[0]?'on':'')+'" onclick="S.tm.metric=\''+x[0]+'\';renderAll()">'+x[1]+'</button>').join('')+'</div></div><br>'+h+'</div>'+
+   '<div class="grid2"><div class="card"><h2>When people open</h2><div class="sub">Opens by hour of day</div>'+vbars(oh,hl)+'</div><div class="card"><h2>When people reply</h2><div class="sub">Replies by hour of day</div>'+vbars(rp,hl)+'</div></div>';
+}
+
+/* ---------- lookup ---------- */
+function rLookup(P){
+  const el=$('t_lk');
+  if(!el.dataset.b){ el.dataset.b=1; el.innerHTML='<div class="card"><h2>Recipient lookup</h2><div class="sub">Find someone to see how long they normally take to open and reply.</div><input type="text" id="lk_q" style="width:100%" placeholder="Search name, club, role or email\u2026" oninput="S.lk.q=this.value;drawLookup()"></div><div id="lk_out"></div>'; }
+  el._P=P; drawLookup();
+}
+function drawLookup(){
+  const P=$('t_lk')._P, q=S.lk.q.trim().toLowerCase(); const out=$('lk_out');
+  if(!q){ out.innerHTML=''; return; }
+  const hit=P.filter(p=>(p.name+' '+p.club+' '+p.role+' '+p.email).toLowerCase().indexOf(q)!==-1).slice(0,25);
+  out.innerHTML='<div class="card">'+(hit.length?table('lkT',[
+    {label:'Name',html:r=>'<b>'+esc(r.name||r.email)+'</b><div class="small">'+esc(r.email)+'</div>',sort:r=>(r.name||'').toLowerCase()},
+    {label:'Club',html:r=>esc(r.club)+'<div class="small">'+esc(r.role)+'</div>',sort:r=>r.club},
+    {label:'Usually replies in',html:r=>pill(r.medReply),sort:r=>r.medReply},
+    {label:'Usually opens in',html:r=>pill(median(r.openH)),sort:r=>median(r.openH)},
+    {label:'Replied',html:r=>r.replied+' of '+r.expSent,sort:r=>r.replied/(r.expSent||1)}
+  ],hit.map(r=>Object.assign({_id:r.key},r)),'openPerson',{col:0,dir:1}):'<div class="empty">No matches.</div>')+'</div>';
+}
+function openPerson(key){
+  const p=people(D.emails).filter(x=>String(x.key)===key)[0]; if(!p) return;
+  const camp=b=>(D.campaigns.filter(c=>c.b===b)[0]||{}).title||b;
+  $('ovBox').innerHTML='<button class="x" onclick="closeOv()">Close</button><h3>'+esc(p.name||p.email)+'</h3><div class="small">'+esc(p.club)+' \u00B7 '+esc(p.role)+' \u00B7 '+esc(p.email)+'</div>'+
+   '<div class="kpis" style="margin-top:12px">'+[['Emails sent',p.sent],['Reply rate',pct(p.replied,p.expSent)],['Average reply',fmtH(p.avgReply)],['Median reply',fmtH(p.medReply)],['Fastest reply',fmtH(p.fast)],['Slowest reply',fmtH(p.slow)],['Average open',fmtH(p.avgOpen)]].map(k=>'<div class="kpi"><b>'+k[1]+'</b><span>'+k[0]+'</span></div>').join('')+'</div>'+
+   table('ppT',[{label:'Campaign',html:r=>esc(camp(r.b)),sort:r=>r.sent},{label:'Sent',html:r=>fmtD(r.sent),sort:r=>r.sent},
+     {label:'Opened after',html:r=>r.opened?pill((r.opened-r.sent)/HR):'<span class="small">Not recorded</span>',sort:r=>r.opened?r.opened-r.sent:null},
+     {label:'Replied after',html:r=>r.x===false?'<span class="pill h0">Not expected</span>':r.reply?pill((r.reply-r.sent)/HR):'<span class="pill h4">No reply</span>',sort:r=>r.x!==false&&r.reply?r.reply-r.sent:null}],p.mails.map((m,i)=>Object.assign({_id:i},m)),null,{col:1,dir:-1});
+  $('ov').classList.add('show');
+}
+
+/* ---------- campaign details drawer ---------- */
+function openCampaign(b){
+  $('ovBox').innerHTML='<div class="empty">Loading\u2026</div>'; $('ov').classList.add('show');
+  google.script.run.withSuccessHandler(r=>{
+    const d=r.details, c=D.campaigns.filter(x=>x.b===b)[0]||{};
+    const list=a=>a&&a.length?esc(a.join(', ')):'<span class="small">None</span>';
+    let h='<button class="x" onclick="closeOv()">Close</button><h3>'+esc(c.title||b)+'</h3><div class="small">'+esc(b)+'</div>';
+    if(d){
+      h+='<dl class="kv"><dt>Subject</dt><dd>'+esc(d.subject)+'</dd><dt>Reply expected</dt><dd>'+(d.replyExpected?'Yes':'No')+'</dd><dt>Sent</dt><dd>'+esc(d.dateSent)+' by '+esc(d.sentBy)+'</dd>'+
+         '<dt>To</dt><dd>'+list(d.to)+'</dd><dt>Cc</dt><dd>'+list(d.cc)+'</dd><dt>Bcc</dt><dd>'+list(d.bcc)+'</dd>'+
+         '<dt>Attachments</dt><dd>'+(d.attachments.length?d.attachments.map(a=>a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.name)+'</a>':esc(a.name)).join('<br>'):'<span class="small">None</span>')+'</dd></dl>'+
+         '<iframe class="body" sandbox="allow-popups" srcdoc="'+esc('<base target="_blank"><body style="font-family:Arial,sans-serif;font-size:13px;color:#16303F">'+d.bodyHtml)+'"></iframe>';
+    } else h+='<div class="note">The message content was not saved for this campaign because it was sent before this feature was added. The recipient results below are still accurate.</div>';
+    h+='<h3 style="margin-top:14px">Recipients ('+r.recipients.length+')</h3>'+table('cdT',[
+      {label:'Name',html:x=>'<b>'+esc(x.name)+'</b><div class="small">'+esc(x.email)+'</div>',sort:x=>String(x.name).toLowerCase()},
+      {label:'Club',html:x=>esc(x.club)+'<div class="small">'+esc(x.role)+'</div>',sort:x=>x.club},
+      {label:'Status',html:x=>'<span class="pill '+(x.status==='Responded'?'h1':x.status==='Opened'?'h2':'h0')+'">'+esc(x.status)+'</span>'+(x.replyExpected?'':' <span class="small">no reply expected</span>'),sort:x=>x.status},
+      {label:'Opens',html:x=>x.opens,sort:x=>x.opens}],r.recipients.map((x,i)=>Object.assign({_id:i},x)),null,{col:2,dir:1});
+    $('ovBox').innerHTML=h;
+  }).withFailureHandler(e=>{ $('ovBox').innerHTML='<button class="x" onclick="closeOv()">Close</button><div class="note">'+esc(e.message||e)+'</div>'; }).getCampaignDetails(b);
+}
+function closeOv(){ $('ov').classList.remove('show'); }
+
+load();
+</script>
+</body>
+</html>
