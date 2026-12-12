@@ -82,6 +82,8 @@ table.em-table,table.dash-table{width:100%;border-collapse:collapse;font-size:12
   width:100%;box-sizing:border-box;transition:border-color .2s;
 }
 .form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--foam);}
+/* chip inputs sit inside .chip-input-wrap, which already draws the field: no second background/border */
+.form-group .chip-input,.form-group .chip-input:focus{background:none;border:none;border-radius:0;padding:4px 0;width:auto;}
 .form-group select option{background:var(--ocean-mid);}
 .form-group textarea{resize:vertical;min-height:80px;}
 
