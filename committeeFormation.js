@@ -42,6 +42,9 @@
 #committeeFormation table th:nth-child(n+6),#committeeFormation table td:nth-child(n+6){text-align:center}
 #committeeFormation .cf-kpis{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 14px;font-size:13px;color:var(--foam-dim)}
 #committeeFormation .cf-kpis b{color:var(--foam);font-size:18px;margin-right:4px}
+#committeeFormation .cf-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;margin-bottom:16px}
+#committeeFormation .cf-bar .cf-steps,#committeeFormation .cf-bar .cf-kpis{margin:0}
+#committeeFormation .cf-bar .cf-kpis{margin-left:auto}
 #committeeFormation .cf-acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 #committeeFormation .cf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 #committeeFormation .cf-chips button{background:none;border:1px solid var(--glass-border);color:var(--foam-dim);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
@@ -72,7 +75,11 @@ ${HEAD}
   <div class="panel-header"><div class="panel-title-left"><span class="dot"></span><h3>Season ${esc(e.season || "—")}</h3></div>
     <a class="btn btn-ghost" href="nominations.html" target="_blank">Open member dashboard</a></div>
   <div class="tab-content active">
-  <div class="cf-steps">${STEPS.map((s, k) => `<span class="cf-step ${k === i ? "on" : k < i ? "done" : ""}">${k < i ? "✓ " : ""}${s[0] + s.slice(1).toLowerCase()}</span>`).join("")}</div>
+  <div class="cf-bar">
+    <div class="cf-steps">${STEPS.map((s, k) => `<span class="cf-step ${k === i ? "on" : k < i ? "done" : ""}">${k < i ? "✓ " : ""}${s[0] + s.slice(1).toLowerCase()}</span>`).join("")}</div>
+    <div class="cf-kpis"><span><b>${C.counts.nominations}</b>nominations</span><span><b>${C.counts.valid}</b>valid &amp; locked</span>
+    <span><b>${C.counts.contested}</b>on the ballot</span><span><b>${C.counts.votes}</b>votes cast</span></div>
+  </div>
   <div class="cf-grid">
     <div><label>SEASON</label><input id="cfSeason" class="mm-input" value="${esc(can.start ? (Number(e.season) || new Date().getFullYear()) + (ph === "FINAL" ? 1 : 0) : e.season)}" ${can.start ? "" : "disabled"}></div>
     <div><label>NOMINATIONS CLOSE</label><input id="cfNom" class="mm-input" type="datetime-local" value="${can.start && ph === "FINAL" ? "" : local(e.nomCloseAt)}"></div>
@@ -91,9 +98,7 @@ ${HEAD}
   ${C.ties.length ? `<div class="glass" style="padding:12px;margin-bottom:14px"><b>Tie needs a decision.</b> Tick the winner(s), then resolve.
      ${C.ties.map(t => `<label style="display:block;margin-top:6px"><input type="checkbox" class="cfTie" value="${esc(t.id)}"> ${esc(t.position)}: ${esc(t.nominee)} (${esc(t.votes)} votes)</label>`).join("")}
      <button class="btn btn-primary" data-a="tie" style="margin-top:8px">Resolve tie and finalise</button></div>` : ""}
-  <div class="cf-kpis"><span><b>${C.counts.nominations}</b>nominations</span><span><b>${C.counts.valid}</b>valid &amp; locked</span>
-    <span><b>${C.counts.contested}</b>on the ballot</span><span><b>${C.counts.votes}</b>votes cast</span>
-    ${ph === "FINAL" ? `<span>Nominations close <b style="font-size:13px">${dt(e.nomCloseAt)}</b></span><span>Voting closes <b style="font-size:13px">${dt(e.voteCloseAt)}</b></span>` : ""}</div>
+  ${ph === "FINAL" ? `<div class="cf-kpis"><span>Nominations close <b style="font-size:13px">${dt(e.nomCloseAt)}</b></span><span>Voting closes <b style="font-size:13px">${dt(e.voteCloseAt)}</b></span></div>` : ""}
   <div class="cf-chips">${["all", "valid", "pending", "out"].map(f => `<button data-f="${f}" class="${f === filter ? "on" : ""}">${{ all: "All", valid: "Valid / elected", pending: "In progress", out: "Declined / lapsed" }[f]}</button>`).join("")}</div>
   <div style="overflow-x:auto"><table class="boat-table">
     <thead><tr><th>ID</th>${[["position","Position"],["nominee","Nominee"]].map(th).join("")}<th>Nominator</th>${[["seconder","Seconder"],["seconded","Seconded"],["accepted","Accepted"],["votes","Votes"],["status","Status"]].map(th).join("")}</tr></thead>
