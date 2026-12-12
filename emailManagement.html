@@ -1293,7 +1293,7 @@ async function handleResend() {
       "Template ID": sentRec?.["Template ID"] || "",
       "Recipient Count": 1
     };
-    await appendSheet(TRACKING_DOMAIN, "Sent", newSentRecord);
+    const sentOps = [{ op: "append", domain: TRACKING_DOMAIN, sheet: "Sent", rowData: newSentRecord }];
 
     // 3. Update Tracking Record Status
     const trackingUpdates = {
@@ -1303,13 +1303,14 @@ async function handleResend() {
       "Thread ID": x.threadId || "",
       "Comments": "Resent successfully"
     };
-    if (r["Key"]) {
-      await updateSheet(TRACKING_DOMAIN, "Tracking", r["Key"], trackingUpdates);
-    }
+    if (r["Key"]) sentOps.push({ op: "update", domain: TRACKING_DOMAIN, sheet: "Tracking", hexKey: r["Key"], updates: trackingUpdates });
+    await batchWrite(sentOps);                                  // Sent + Tracking in one request
+    if (r["Key"]) Object.assign(r, trackingUpdates);
+    renderTracking(); renderStats();
 
-    // 4. Refresh Dashboard, Tracking & Audit Log
-    await gw({ action: "refreshDashboard", batchKey: batchKey, title: subject }, EMAIL_GATEWAY_URL);
-    await Promise.all([loadTracking(), loadDashboard()]);
+    // 4. Refresh Dashboard, Tracking & Audit Log in the background
+    inBackground(gw({ action: "refreshDashboard", batchKey: batchKey, title: subject }, EMAIL_GATEWAY_URL)
+      .then(() => Promise.all([loadTracking(), loadDashboard()])));
     if (typeof AuditLog !== "undefined" && AuditLog.load) AuditLog.load();
 
     statusEl.textContent = "Email resent successfully!";
@@ -1456,14 +1457,14 @@ async function saveTmpl(){
     const data={TemplateID:editTmplId||uid(),Name:name,RecipientType:document.getElementById("tRecipientType").value,Visibility:document.getElementById("tVisibility").value,Topic:document.getElementById("tTopic").value,SubjectPrefix:document.getElementById("tSubjectPrefix").value,DefaultSubject:document.getElementById("tDefaultSubject").value.trim(),DefaultCC:document.getElementById("tDefaultCC").value.trim(),DefaultBCC:document.getElementById("tDefaultBCC").value.trim(),GroupKey:document.getElementById("tGroupKey").value,ScheduledSend:document.getElementById("tScheduledSend").value,Signature:document.getElementById("tSignature").value,Body:quillTmpl.root.innerHTML,UpdatedAt:now,CreatedAt:existing?.["CreatedAt"]||now};
     await tPost({action:editTmplId?"update":"append",sheet:"EmailTemplates",key:"TemplateID",data});
     showModalStatus("tmplModalStatus","Saved.","success");
-    await loadTemplates();
+    inBackground(loadTemplates());
     setTimeout(closeTmplModal,600);
   }catch(e){showModalStatus("tmplModalStatus","Error: "+e.message,"error");}
   finally{btn.disabled=false;btn.textContent="Save Template";}
 }
 async function deleteTmpl(){
   if(!editTmplId||!confirm("Delete this template?"))return;
-  try{await tPost({action:"delete",sheet:"EmailTemplates",key:"TemplateID",id:editTmplId});await loadTemplates();closeTmplModal();}
+  try{await tPost({action:"delete",sheet:"EmailTemplates",key:"TemplateID",id:editTmplId});inBackground(loadTemplates());closeTmplModal();}
   catch(e){showModalStatus("tmplModalStatus","Error: "+e.message,"error");}
 }
 
@@ -1560,14 +1561,14 @@ async function saveSig(){
     await tPost({action:editSigId?"update":"append",sheet:"Signatures",key:"SignatureID",data});
     
     showModalStatus("sigModalStatus","Saved.","success");
-    await loadSignatures();
+    inBackground(loadSignatures());
     setTimeout(closeSigModal,600);
   }catch(e){showModalStatus("sigModalStatus","Error: "+e.message,"error");}
   finally{btn.disabled=false;btn.textContent="Save Signature";}
 }
 async function deleteSig(){
   if(!editSigId||!confirm("Delete this signature?"))return;
-  try{await tPost({action:"delete",sheet:"Signatures",key:"SignatureID",id:editSigId});await loadSignatures();closeSigModal();}
+  try{await tPost({action:"delete",sheet:"Signatures",key:"SignatureID",id:editSigId});inBackground(loadSignatures());closeSigModal();}
   catch(e){showModalStatus("sigModalStatus","Error: "+e.message,"error");}
 }
 
@@ -1855,7 +1856,7 @@ async function cancelScheduledDraft(id) {
   try {
     await gw({ action: "cancelScheduledTrigger", draftId: id }, EMAIL_GATEWAY_URL);
     showToast("Scheduled email cancelled", "success");
-    await loadDrafts(); loadTracking();
+    inBackground(loadDrafts()); loadTracking();
   } catch (e) { showToast("Error cancelling: " + e.message, "error"); }
 } 
 
@@ -1904,7 +1905,8 @@ async function removeDraft(id) {
     await deleteRow(TRACKING_DOMAIN, "Drafts", id);
     if (currentDraftId === id) currentDraftId = null;
     showToast("Draft deleted", "success");
-    await loadDrafts();
+    drafts = drafts.filter(x => x["Draft ID"] !== id);
+    inBackground(loadDrafts());
   } catch (e) { showToast("Error deleting draft: " + e.message, "error"); }
 }
 
@@ -1969,8 +1971,7 @@ async function sendEmail(){
       await gw({action:"createScheduledTrigger",draftId:batchKey,scheduledAt:new Date(schedTime).toISOString(),
         subject,to:allTo.join(", "),cc:ccList,bcc:bccList,body:rawBody+sigHtml,key:campaignKey,
         templateId:selectedTmplId||"",recipients:recipientPayloads},EMAIL_GATEWAY_URL);
-      for(const r of recipientPayloads) await appendSheet(TRACKING_DOMAIN,"Tracking",trackRow(r,"Scheduled",{dateSent:new Date(schedTime).toISOString()}));
-      await gw({action:"refreshDashboard",batchKey,title:subject},EMAIL_GATEWAY_URL);
+      await batchWrite(recipientPayloads.map(r=>({op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,"Scheduled",{dateSent:new Date(schedTime).toISOString()})})));
       showToast(`Scheduled for ${new Date(schedTime).toLocaleString()}.`,"success");
     } else {
       const res=await gw({action:"sendNow",batchKey,subject,cc:ccList,bcc:bccList,recipients:recipientPayloads},EMAIL_GATEWAY_URL);
@@ -1980,21 +1981,19 @@ async function sendEmail(){
       const okN=res.results.filter(x=>x.ok).length;
       okSent = okN;
       if(!okN) throw new Error("No emails were sent: "+(res.results[0]?.error||"unknown error"));
-      for(const r of recipientPayloads){
-        const x=by[r.email]||{};
-        await appendSheet(TRACKING_DOMAIN,"Tracking",trackRow(r,x.ok?"Sent":"Failed",{threadId:x.threadId,comments:x.ok?"":x.error}));
-      }
+      await batchWrite(recipientPayloads.map(r=>{ const x=by[r.email]||{};      // one request for all recipients
+        return {op:"append",domain:TRACKING_DOMAIN,sheet:"Tracking",rowData:trackRow(r,x.ok?"Sent":"Failed",{threadId:x.threadId,comments:x.ok?"":x.error})}; }));
       await recordSentEmail(batchKey,campaignKey,subject,rawBody+sigHtml,allTo.join(", "),ccList,null);
-      await gw({action:"refreshDashboard",batchKey,title:subject},EMAIL_GATEWAY_URL);
       if(okN<res.results.length) showToast(`${res.results.length-okN} email(s) failed, see Tracking`,"error");
     }
-    if(currentDraftId){
-      try{await deleteRow(TRACKING_DOMAIN,"Drafts",currentDraftId);}catch(e){console.warn("Draft cleanup failed:",e);}
-      currentDraftId=null;
-    }
+    const draftDone = currentDraftId ? deleteRow(TRACKING_DOMAIN,"Drafts",currentDraftId).catch(e=>console.warn("Draft cleanup failed:",e)) : null;
+    currentDraftId=null;
 
     if(!isScheduled) showToast(`Sent to ${okSent} recipient(s)`,"success");
-    await Promise.all([loadTracking(),loadDashboard(),loadDrafts()]); AuditLog.load();
+    // Dashboard rebuild and reloads run in the background; the send has already succeeded.
+    inBackground(Promise.all([gw({action:"refreshDashboard",batchKey,title:subject},EMAIL_GATEWAY_URL), draftDone])
+      .then(()=>Promise.all([loadTracking(),loadDashboard(),loadDrafts()])));
+    AuditLog.load();
     setTimeout(()=>{ resetCompose(); },900);
     s.className="status-msg"; s.textContent="";
 

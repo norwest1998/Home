@@ -432,7 +432,7 @@ select.cm-in { padding-right: 24px; background-position: right 6px center; backg
 <script>
 
 // config.js  (or inline in a shared include)
-const CLB_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwvTsLbXwjZzJJj4BqKdG_QIea-iDnLVfPf0zx7doRZ2RwcIwmEzdm_C_Xxt7g6lo-J/exec";
+const CLB_WEBAPP_URL = "clubManagement";   // forwarded by dataGateway
 let allMembers = [];
 let allBoats = [];
 
@@ -447,15 +447,8 @@ async function apiPost(action, payload) {
     if (action === "delete") {
         return deleteRow(payload.domain, payload.sheet, payload.hexKey);
     }
-    // All other actions (emails, queries, etc.) go to CLB_WEBAPP_URL
-    const res = await fetch(CLB_WEBAPP_URL, {
-        method: "POST",
-        body: JSON.stringify({ action, ...payload, token: localStorage.getItem(TOKEN_KEY) })
-    });
-    if (!res.ok) throw new Error(`Server error (${res.status})`);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    return data;
+    // All other actions (emails, queries, etc.) go to ClubManagement, forwarded by dataGateway
+    return gw({ action, ...payload }, CLB_WEBAPP_URL);
 }
     
 function escapeHtml(str) {
@@ -740,11 +733,10 @@ async function handleMemberAction(action, row) {
     try {
         await runMemberActionApi(action, member);
         showMsg('memberActionsMsg', `${ACTION_LABELS[action]} completed for ${member.name}.`, false);
-        await loadMembers();
-        if (activeModalMember && activeModalMember.row === row) {
-            const refreshed = allMembers.find(m => m.row === row) || member;
-            await openMemberModal(refreshed, true);
-        }
+        inBackground(loadMembers().then(() => {
+            if (activeModalMember && activeModalMember.row === row)
+                openMemberModal(allMembers.find(m => m.row === row) || member, true);
+        }));
     } catch (err) {
         showMsg('memberActionsMsg', 'Error: ' + err.message, true);
     }
@@ -761,7 +753,7 @@ async function handleBulkAction(action) {
         await Promise.all(members.map(m => runMemberActionApi(action, m)));
         showMsg('memberActionsMsg', `${ACTION_LABELS[action]} completed for ${members.length} member(s).`, false);
         selectedMemberRows.clear();
-        await loadMembers();
+        inBackground(loadMembers());
     } catch (err) {
         showMsg('memberActionsMsg', 'Error: ' + err.message, true);
     }
@@ -1019,14 +1011,20 @@ async function saveMemberDetails() {
             const sheetKey = KEY_MAP[c.key] || c.key;
             updates[sheetKey] = c.after;
         });
-        await updateSheet(DOMAIN.members, "Members", activeModalMember.id, updates);
-
+        // Optimistic: show the change now, save in the background, roll back if the save fails.
+        const idx = allMembers.findIndex(m => m.row === activeModalMember.row);
+        const prev = idx >= 0 ? allMembers[idx] : null;
+        if (idx >= 0) { allMembers[idx] = updatedData; filterMemberDirectory(); renderMemberStats(); }
+        try {
+            await updateSheet(DOMAIN.members, "Members", activeModalMember.id, updates);
+        } catch (err) {
+            if (idx >= 0) { allMembers[idx] = prev; filterMemberDirectory(); renderMemberStats(); }
+            throw err;
+        }
+        updateAdminCache("members", allMembers);
+        openMemberModal(updatedData, true);
         showMsg('modalMsg', `Saved ${changes.length} change(s) successfully.`, false);
-        await loadMembers();
-        await AuditLog.load();
-
-        const refreshed = allMembers.find(m => m.row === activeModalMember.row) || updatedData;
-        await openMemberModal(refreshed, true);
+        AuditLog.load();                                   // refresh in the background, don't block the save
     } catch (err) {
         showMsg('modalMsg', 'Error saving changes: ' + err.message, true);
     } finally {
@@ -1070,9 +1068,10 @@ async function handleModalAction(action) {
     try {
         await runMemberActionApi(action, activeModalMember);
         showMsg('modalMsg', `${ACTION_LABELS[action]} completed.`, false);
-        await loadMembers();
-        const refreshed = allMembers.find(m => m.row === activeModalMember.row) || activeModalMember;
-        await openMemberModal(refreshed, true);
+        const row = activeModalMember.row, cur = activeModalMember;
+        inBackground(loadMembers().then(() => {
+            if (activeModalMember && activeModalMember.row === row) openMemberModal(allMembers.find(m => m.row === row) || cur, true);
+        }));
     } catch (err) {
         showMsg('modalMsg', 'Error: ' + err.message, true);
     }
@@ -1094,7 +1093,7 @@ async function sendBulkAction(action, btn) {
     try {
         await apiPost(action, {});
         showMsg(`msg-${action}`, 'Sent to all active members.', false);
-        await AuditLog.load();
+        AuditLog.load();
     } catch (err) {
         showMsg(`msg-${action}`, 'Error: ' + err.message, true);
     } finally {
@@ -1210,22 +1209,32 @@ async function saveRoleRow(i) {
         return showMsg('rolesMsg', 'That role already exists.', true);
 
     const row = { 'Role': v.role, 'Description': v.desc, 'Office Bearer': v.officer, 'Active': v.active };
-    try {
-        if (r.id) {
-            await updateSheet(DOMAIN.members, 'CommitteeRoles', r.id, row);
-            // keep Committee rows in step with a renamed role / changed office-bearer flag
-            if (r.role !== v.role || r.officer !== v.officer) {
-                for (const c of committee.filter(c => c.id && c.role === r.role))
-                    await updateSheet(DOMAIN.members, 'Committee', c.id,
-                        { 'Role': v.role, 'Constitutional Office Bearers': v.officer });
-            }
-        } else {
-            const n = Math.max(0, ...committeeRoles.map(x => parseInt(String(x.id).replace(/\D/g, '')) || 0)) + 1;
-            await appendSheet(DOMAIN.members, 'CommitteeRoles', { ID: 'CR' + n, ...row });
+    // Optimistic: update the tables now, write in one request, roll back if it fails.
+    const prevRoles = committeeRoles.map(x => ({ ...x })), prevCommittee = committee.map(x => ({ ...x }));
+    const ops = [];
+    let id = r.id;
+    if (r.id) {
+        ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'CommitteeRoles', hexKey: r.id, updates: row });
+        // keep Committee rows in step with a renamed role / changed office-bearer flag
+        if (r.role !== v.role || r.officer !== v.officer) {
+            committee.filter(c => c.id && c.role === r.role).forEach(c => {
+                ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'Committee', hexKey: c.id,
+                           updates: { 'Role': v.role, 'Constitutional Office Bearers': v.officer } });
+                c.role = v.role;
+            });
         }
-        await loadCommitteeAll();
+    } else {
+        id = 'CR' + (Math.max(0, ...committeeRoles.map(x => parseInt(String(x.id).replace(/\D/g, '')) || 0)) + 1);
+        ops.push({ op: 'append', domain: DOMAIN.members, sheet: 'CommitteeRoles', rowData: { ID: id, ...row } });
+    }
+    committeeRoles[i] = { id, role: v.role, desc: v.desc, officer: v.officer, active: v.active };
+    renderCommitteeRoles(); renderCommittee();
+    try {
+        await batchWrite(ops);
         showMsg('rolesMsg', `Saved ${v.role}.`, false);
     } catch (err) {
+        committeeRoles = prevRoles; committee = prevCommittee;
+        renderCommitteeRoles(); renderCommittee();
         showMsg('rolesMsg', 'Error saving: ' + err.message, true);
     }
 }
@@ -1238,7 +1247,7 @@ async function deleteRoleRow(i) {
     if (!confirm(`Delete role ${r.role}?`)) return;
     try {
         await deleteRow(DOMAIN.members, 'CommitteeRoles', r.id);
-        await loadCommitteeRoles();
+        committeeRoles.splice(i, 1); renderCommitteeRoles();
         showMsg('rolesMsg', 'Removed.', false);
     } catch (err) {
         showMsg('rolesMsg', 'Error removing: ' + err.message, true);
@@ -1347,15 +1356,28 @@ async function saveCommitteeRow(i) {
         'Start of Term': v.start, 'End of Term': v.end,
         'Constitutional Office Bearers': !!roleInfo(v.role)?.officer
     };
+    // Optimistic: update the table and member flags now, write everything in one request, roll back on failure.
+    const id = c.id || 'CM' + Date.now().toString(36);
+    const prevCommittee = committee.map(x => ({ ...x }));
+    const ops = [c.id ? { op: 'update', domain: DOMAIN.members, sheet: 'Committee', hexKey: c.id, updates: row }
+                      : { op: 'append', domain: DOMAIN.members, sheet: 'Committee', rowData: { ID: id, ...row } }];
+    committee[i] = { id, role: v.role, member: v.member, email: v.email, phone: v.phone,
+                     notify: v.notify, approve: v.approve, start: v.start, end: v.end };
+    const flagged = [];                                  // members whose Committee flag changes
+    [...new Set([c.member, v.member])].filter(Boolean).forEach(name => {
+        const m = allMembers.find(x => x.name === name), on = committee.some(x => x.member === name);
+        if (!m || parseBoolLike(m.committee) === on) return;
+        ops.push({ op: 'update', domain: DOMAIN.members, sheet: 'Members', hexKey: m.id, updates: { Committee: on } });
+        flagged.push([m, m.committee]); m.committee = on;
+    });
+    renderCommittee();
+    if (flagged.length) filterMemberDirectory();
     try {
-        if (c.id) await updateSheet(DOMAIN.members, 'Committee', c.id, row);
-        else await appendSheet(DOMAIN.members, 'Committee', { ID: 'CM' + Date.now().toString(36), ...row });
-
-        await loadCommittee();
-        const changed = await Promise.all([...new Set([c.member, v.member])].filter(Boolean).map(syncCommitteeFlag));
-        if (changed.some(Boolean)) await loadMembers();
+        await batchWrite(ops);
         showMsg('committeeMsg', `Saved ${v.role}.`, false);
     } catch (err) {
+        committee = prevCommittee; flagged.forEach(([m, old]) => m.committee = old);
+        renderCommittee(); if (flagged.length) filterMemberDirectory();
         showMsg('committeeMsg', 'Error saving: ' + err.message, true);
     }
 }
@@ -1366,8 +1388,9 @@ async function deleteCommitteeRow(i) {
     if (!confirm(`Remove ${c.role}${c.member ? ' – ' + c.member : ''}?`)) return;
     try {
         await deleteRow(DOMAIN.members, 'Committee', c.id);
-        await loadCommittee();
-        if (await syncCommitteeFlag(c.member)) await loadMembers();
+        committee.splice(i, 1); renderCommittee();
+        const m = allMembers.find(x => x.name === c.member);
+        if (await syncCommitteeFlag(c.member) && m) { m.committee = false; filterMemberDirectory(); }
         showMsg('committeeMsg', 'Removed.', false);
     } catch (err) {
         showMsg('committeeMsg', 'Error removing: ' + err.message, true);

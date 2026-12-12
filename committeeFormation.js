@@ -91,7 +91,7 @@ ${HEAD}
     <thead><tr><th>ID</th>${[["position","Position"],["nominee","Nominee"]].map(th).join("")}<th>Nominator</th>${[["seconder","Seconder"],["seconded","Seconded"],["accepted","Accepted"],["votes","Votes"],["status","Status"]].map(th).join("")}</tr></thead>
     <tbody>${rows.map(r => `<tr class="${/ELECTED|APPOINTED/.test(r.status) && !/NOT/.test(r.status) ? "cf-win" : /TIE/.test(r.status) ? "cf-tie" : ""}">
       <td>${esc(r.id)}</td><td class="cf-strong">${esc(r.position)}</td><td class="cf-strong">${esc(r.nominee)}</td><td>${esc(r.nominator)}</td><td>${esc(r.seconder)}</td>
-      <td class="cf-ctr">${esc(r.seconded)}</td><td class="cf-ctr">${esc(ynIcon(r.accepted))}</td><td>${esc(r.votes)}</td><td title="${esc(statusInfo(r.status).label)}" style="font-size:16px;cursor:help">${esc(statusInfo(r.status).icon)}</td></tr>`).join("")
+      <td class="cf-ctr">${ynIcon(r.seconded)}</td><td class="cf-ctr">${ynIcon(r.accepted)}</td><td>${esc(r.votes)}</td><td title="${esc(statusInfo(r.status).label)}" style="font-size:16px;cursor:help">${statusInfo(r.status).icon}</td></tr>`).join("")
       || `<tr><td colspan="9"><div class="empty-state">No nominations this season yet.</div></td></tr>`}</tbody></table></div>
   <div class="cf-log" id="cfLog">Loading activity…</div>
   <div class="fn-message" id="cfMsg"></div>
@@ -99,6 +99,7 @@ ${HEAD}
     root.querySelectorAll("th[data-sort]").forEach(h => h.onclick = () => { sort = { key: h.dataset.sort, dir: sort.key === h.dataset.sort ? -sort.dir : 1 }; render(); });
     root.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
     root.querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b.dataset.a, b));
+    if (window.lucide) lucide.createIcons();
     loadActivity();
   }
 

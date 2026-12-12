@@ -20,10 +20,15 @@ function readAdminCache(...keys) {
 }
 
 const GATEWAY_URL = "https://script.google.com/macros/s/AKfycbzXQNKK6rbWr7MerjKjQMrF0-LUJzKij0sxTxRGehGAp3GoM7q6GXc0yMMmLVInHSR_/exec"; 
-const FILE_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbwHYDa3Jg-4pojZ6zCeU_fT6Xc17Rwz_B3aFl7UbafDnb61UzuzI-uY3kagrSOo77L3/exec";
-const TEMPLATE_GW_URL = "https://script.google.com/macros/s/AKfycbzXAuRrP7wCHWqaDJ5m-gh0V9MOxOKMFEuKUMGvf5NAh0tgLhtyHDeX8J9CQ-5PSOE2Ng/exec";
-const EMAIL_GATEWAY_URL = "https://script.google.com/macros/s/AKfycbzrdcwjXHalBizwnRw62jKiY34saRkHewG5ueuO3wr3XsjcEtK2yCfX_LvzdOUrlV3g/exec";
-const RESULT_PROCESSOR_URL = "https://script.google.com/macros/s/AKfycbxNvDM21y1L77uhmd0W5JyygwHke8FrbxM_B3EhcvTGCXzx_BDxFwK1OeuI6Zn-unta/exec";
+// Back-end web apps are reached only through dataGateway (its Forward.js). These are target names, not URLs:
+// gw(payload, FILE_GATEWAY_URL) is sent to GATEWAY_URL as { action: "forward", target: "fileGateway", body: payload }.
+const FILE_GATEWAY_URL = "fileGateway";
+const TEMPLATE_GW_URL = "emailTemplates";
+const EMAIL_GATEWAY_URL = "emailGateway";
+const RESULT_PROCESSOR_URL = "resultsScheduler";
+
+/** True when `url` names a back-end target (forwarded by dataGateway) rather than a real URL. */
+const isTarget = url => !!url && url.indexOf("://") < 0;
 
 const DOMAIN = {
     members:   "members",
@@ -154,8 +159,19 @@ async function fetchSheet(domain, sheetName, hexKey = null) {
     const data = await gw({ action: action, domain: domain, sheet: sheetName, hexKey: hexKey}); 
  
     const rows = data.values ?? [];
-    if (rows.length > 0) registerSchema(domain, sheetName, rows); // fire-and-forget
-    return rows;
+    return rows;   // schema drift is checked by the gateway's daily trigger, not on every page load
+}
+
+// Last `limit` audit rows (optionally for one record) without reading the whole AuditLog.
+// Falls back to the full fetch if the gateway hasn't been redeployed with auditTail yet.
+async function fetchAuditTail(limit = 300, recordId = "") {
+    try {
+        const data = await gw({ action: "auditTail", domain: DOMAIN.audit, sheet: "AuditLog", limit, recordId });
+        return data.values ?? [];
+    } catch (e) {
+        if (!/Forbidden|unsupported/i.test(e.message)) throw e;
+        return fetchSheet(DOMAIN.audit, "AuditLog");
+    }
 }
 
 async function searchSheet(domain, sheetName, filtersArray) {
@@ -168,16 +184,6 @@ async function batchFetchSheets(requestsArray) {
      
     const data = await gw({ action: "batchFetch", requests: requestsArray });  
 
-    // Fire-and-forget schema registration for all fetched sheets
-    if (data.results) {
-        Object.keys(data.results).forEach(key => {
-            const [domain, sheetName] = key.split("|");
-            const rows = data.results[key];
-            if (Array.isArray(rows) && rows.length > 0) {
-               registerSchema(domain, sheetName, rows);
-            }
-        });
-    }
     return data.results;
 }
 
@@ -283,6 +289,11 @@ async function appendSheet(domain, sheetName, rowData) {
 // Runs in order, stops at the first failure (earlier ops stay applied). If the gateway predates batchWrite it
 // answers exactly "Forbidden" before running anything, so we fall back to one request per op.
 async function batchWrite(ops) {
+    if (ops.length > 50) {                       // gateway limit is 50 ops per request
+        let completed = 0;
+        for (let i = 0; i < ops.length; i += 50) completed += (await batchWrite(ops.slice(i, i + 50))).completed || 0;
+        return { success: true, completed };
+    }
     try {
         const data = await gw({ action: "batchWrite", ops: ops });
         warnGateway(data);
@@ -299,6 +310,11 @@ async function batchWrite(ops) {
     }
 }
 
+// Reload after a save that has already succeeded, without making the user wait for it.
+function inBackground(promise, label = "Background refresh") {
+    Promise.resolve(promise).catch(e => console.warn(label + " failed:", e));
+}
+
 async function deleteRow(domain, sheetName, hexKey) {    
     await gw({ action: "delete", domain: domain, sheet: sheetName, hexKey: hexKey });
     localStorage.removeItem(ADMIN_CACHE_KEY);   // admin dashboard re-reads fresh data
@@ -307,6 +323,7 @@ async function deleteRow(domain, sheetName, hexKey) {
 
 // RESTORED HTTP GET WRAPPER (Used strictly for external endpoints that don't support our POST structure)
 async function gwGet(payload, url) {
+    if (isTarget(url)) return gw({ action: "forward", target: url, method: "get", body: payload });
     const params = new URLSearchParams(payload);
     params.append("_ts", String(Date.now())); // Cache buster
     const token = localStorage.getItem(TOKEN_KEY);
@@ -347,6 +364,7 @@ async function apiGet(action, extra = {}) {
 }
 
 async function gw(payload, url = GATEWAY_URL) {
+    if (isTarget(url)) return gw({ action: "forward", target: url, method: "post", body: payload });
     const clientPayload = {
         userAgent: navigator.userAgent.slice(0, 200),
         ...payload,
