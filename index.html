@@ -2992,7 +2992,9 @@ function openMemberDrawer(m) {
       document.getElementById('appDrawer').classList.add('open');
 
       try {
-        const res = await fetch(`${APP_DETAIL_API}?token=${encodeURIComponent(rowId)}&action=display`);
+        // Applicant personal details: committee members only (checked against this login)
+        const userToken = localStorage.getItem(TOKEN_KEY) || '';
+        const res = await fetch(`${APP_DETAIL_API}?token=${encodeURIComponent(rowId)}&action=display&userToken=${encodeURIComponent(userToken)}`);
         const d   = await res.json();
         if (d.error) throw new Error(d.error);
 
