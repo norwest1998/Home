@@ -361,6 +361,7 @@
         return { label: outcome, cls: outcome.toLowerCase().includes('reject') ? 'status-rejected' : 'status-approved' };
       }
       if (s.includes('cancelled')) return { label: 'Cancelled', cls: 'status-rejected' };
+      if (s.includes('expired')) return { label: 'Expired (unpaid)', cls: 'status-rejected' };
       // Waiting on the applicant (new supporter, 7 days) or on payment (28 days): not urgent
       if (s.includes('declined') || s.includes('payment')) return { label: a.status, cls: s.includes('payment') ? 'status-awaiting' : 'status-deliberation' };
       const age = daysSince(a.lastUpdated);
